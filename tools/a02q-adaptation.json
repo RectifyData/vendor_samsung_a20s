@@ -1,0 +1,46 @@
+{
+  "donor_repository": "ifoodplayer/proprietary_vendor_samsung_a02q",
+  "donor_branch": "12.1-64",
+  "donor_commit": "07cc3c9d8da35a8261f8d0aa01613f0dac1cae06",
+  "donor_blob": "697b306ed5c9d41047c2b04e7894a62aec3bf020",
+  "donor_file": "proprietary/vendor/etc/media_codecs_vendor.xml",
+  "previous_source": "0fdc8773210b0c2ddd5fd39758477e58d6652f52",
+  "limits": {
+    "OMX.qcom.video.encoder.avc": {
+      "size": "1920x1088",
+      "blocks": 489600,
+      "bitrate": 40000000,
+      "fps": 24,
+      "donor_fps": "60"
+    },
+    "OMX.qcom.video.encoder.hevc": {
+      "size": "1920x1088",
+      "blocks": 489600,
+      "bitrate": 40000000,
+      "fps": 24,
+      "donor_fps": "60"
+    },
+    "OMX.qcom.video.decoder.avc": {
+      "size": "1920x1440",
+      "blocks": 489600,
+      "bitrate": 60000000,
+      "fps": 24,
+      "donor_fps": "60"
+    },
+    "OMX.qcom.video.decoder.hevc": {
+      "size": "1920x1088",
+      "blocks": 489600,
+      "bitrate": 60000000,
+      "fps": 24,
+      "donor_fps": "60"
+    },
+    "OMX.qcom.video.decoder.vp8": {
+      "size": "1920x1088",
+      "blocks": 489600,
+      "bitrate": 60000000,
+      "fps": 24,
+      "donor_fps": "60"
+    }
+  },
+  "scope": "Conservative intersection with stock A20s SDM450 limits; no donor executable files, no verified Android 17 boot."
+}

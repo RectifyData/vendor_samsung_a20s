@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['tools/reconstruct-vendor.py', '.github/workflows/reconstruct-vendor.yml']
+    paths: ['etc/**', 'overlay/**', 'tools/**', '.github/workflows/reconstruct-vendor.yml']
 permissions:
   contents: write
 jobs:

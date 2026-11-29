@@ -46,3 +46,30 @@ for directory in [root / "etc/init", root / "odm"]:
                     require(not re.search(r"\b(?:start|stop|restart|service|import)\b.*vaultkeeper", line, re.I), str(p) + ": " + line)
 require(b"ro.vendor.build.security_patch=2023-05-01" in (root / "build.prop").read_bytes(), "vendor patch date altered")
 print("Source XML, audio routes, secure VP9 counts, init references, shell syntax and patch date verified")
+
+# Donor-derived caps: only existing nonsecure codecs, no changes to secure paths.
+donor_plan = json.loads((root / "tools/a02q-adaptation.json").read_text())
+for filename in ("media_codecs_8953.xml", "media_codecs_vendor.xml"):
+    p = root / "etc" / filename
+    old = ET.fromstring(git("show", donor_plan["previous_source"] + ":etc/" + filename))
+    new = ET.parse(p).getroot()
+    old_codecs = list(old.iter("MediaCodec"))
+    new_codecs = list(new.iter("MediaCodec"))
+    require([n.attrib for n in old_codecs] == [n.attrib for n in new_codecs], filename + ": codec identity changed")
+    for prev, node in zip(old_codecs, new_codecs):
+        name = node.get("name")
+        if name not in donor_plan["limits"]:
+            require(ET.tostring(prev) == ET.tostring(node), filename + ": unrelated codec changed " + name)
+            continue
+        limits = {n.get("name"):n.attrib for n in node.findall("Limit")}
+        caps = donor_plan["limits"][name]
+        require(limits["size"]["max"] == caps["size"], filename + ": wrong size " + name)
+        require(int(limits["blocks-per-second"]["max"]) == caps["blocks"], filename + ": wrong block cap " + name)
+        require(limits["bitrate"]["range"] == "1-" + str(caps["bitrate"]), filename + ": wrong bitrate " + name)
+        require("performance-point-3840x2160" not in limits, filename + ": stale 4K claim")
+        require(int(limits["performance-point-1920x1088"]["value"]) == caps["fps"], filename + ": wrong performance point")
+p = root / "etc/media_codecs_performance_8953.xml"
+for node in ET.parse(p).iter("MediaCodec"):
+    if node.get("name") in donor_plan["limits"]:
+        require(not any(n.get("name") == "measured-frame-rate-3840x2160" for n in node.findall("Limit")), "stale 4K measurement")
+print("A02q donor-derived limits verified; unrelated and secure codecs unchanged")
