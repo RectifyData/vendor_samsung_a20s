@@ -58,9 +58,43 @@ def checked_inputs(mount):
     return report
 
 def mount_image(image, where, readonly):
-    # No journal replay while inspecting the original/copy read-only.
-    opts = "loop,ro,noload,nosuid,nodev,noexec,noatime" if readonly else "loop,rw,nosuid,nodev,noexec,noatime"
-    run("mount", "-t", "ext4", "-o", opts, image, where)
+    # Explicit, independently allocated loop devices avoid reusing a stale
+    # read-only mapping when transitioning from inspection to patching.
+    args = ["losetup", "--find", "--show"]
+    if readonly:
+        args.append("--read-only")
+    loop = run(*args, image)
+    opts = "ro,noload,nosuid,nodev,noexec,noatime" if readonly else "rw,nosuid,nodev,noexec,noatime"
+    mounted = False
+    try:
+        run("mount", "-t", "ext4", "-o", opts, loop, where)
+        mounted = True
+        actual = run("findmnt", "-n", "-o", "OPTIONS", "--mountpoint", where).split(",")
+        if ("ro" if readonly else "rw") not in actual:
+            raise RuntimeError(f"Unexpected mount mode: {actual}")
+    except BaseException:
+        if mounted:
+            run("umount", where)
+        run("losetup", "-d", loop)
+        raise
+    return loop
+
+def unmount_image(where, loop):
+    run("umount", where)
+    run("losetup", "-d", loop)
+
+def make_overlay(path, template_meta, data):
+    uid, gid, mode, attrs = template_meta
+    with path.open("xb") as f:
+        f.write(data)
+        f.flush()
+        os.fsync(f.fileno())
+    os.chown(path, uid, gid)
+    os.chmod(path, mode)
+    for key, value in attrs.items():
+        os.setxattr(path, key, value)
+    if meta(path) != template_meta or path.read_bytes() != data:
+        raise RuntimeError(f"Overlay data or metadata mismatch: {path}")
 
 def main():
     ap = argparse.ArgumentParser()
@@ -98,7 +132,7 @@ def main():
         shutil.copyfile(src, temp)
         if digest(temp) != input_hash:
             raise RuntimeError("Backup copy hash mismatch")
-        mount_image(temp, mount, True)
+        loop = mount_image(temp, mount, True)
         try:
             report = checked_inputs(mount)
             template = regular(mount, "overlay/CellBroadcastConfigOverlayPlatform.apk")
@@ -109,10 +143,11 @@ def main():
                 if os.path.lexists(mount / "overlay" / name):
                     raise ValueError(f"Overlay already present: {name}")
         finally:
-            run("umount", mount)
-        mount_image(temp, mount, False)
+            unmount_image(mount, loop)
+        loop = mount_image(temp, mount, False)
         try:
             checked_inputs(mount)
+            metadata_after = {}
             for entry in MANIFEST["files"]:
                 name = entry["path"]
                 p = regular(mount, name)
@@ -121,20 +156,20 @@ def main():
                     report[name]["deleted"] = True
                 else:
                     data = regular(ROOT, name).read_bytes()
+                    original_metadata = meta(p)
                     replace_in_place(p, data)
+                    metadata_after[name] = original_metadata
                     report[name]["after_sha256"] = digest(p)
             for name in APKS:
                 p = mount / "overlay" / name
-                run("cp", "--attributes-only", "--preserve=all", template, p)
-                if meta(p) != template_meta:
-                    raise RuntimeError("Cannot preserve overlay metadata")
-                replace_in_place(p, regular(ROOT, "overlay/" + name).read_bytes())
+                make_overlay(p, template_meta, regular(ROOT, "overlay/" + name).read_bytes())
+                metadata_after["overlay/" + name] = template_meta
                 report["overlay/" + name] = {"after_sha256": digest(p)}
             run("sync", "-f", mount)
         finally:
-            run("umount", mount)
+            unmount_image(mount, loop)
         run("e2fsck", "-fn", temp)
-        mount_image(temp, mount, True)
+        loop = mount_image(temp, mount, True)
         try:
             for name, entry in report.items():
                 if entry.get("deleted"):
@@ -142,8 +177,10 @@ def main():
                         raise RuntimeError("Deleted file reappeared")
                 elif digest(regular(mount, name)) != entry["after_sha256"]:
                     raise RuntimeError(f"Post-unmount verification failed: {name}")
+                elif meta(regular(mount, name)) != metadata_after[name]:
+                    raise RuntimeError(f"Post-unmount metadata mismatch: {name}")
         finally:
-            run("umount", mount)
+            unmount_image(mount, loop)
         if temp.stat().st_size != MANIFEST["size"] or digest(src) != input_hash:
             raise RuntimeError("Image geometry or original backup changed")
         output_hash = digest(temp)
