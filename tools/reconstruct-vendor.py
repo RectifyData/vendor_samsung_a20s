@@ -127,7 +127,13 @@ def main():
         for f in FILES: shutil.copy2(ROOT/f,source/f,follow_symlinks=False)
         image=t/"vendor.img"
         contexts=source/"etc/selinux/vendor_file_contexts"
-        labeler=Labeler(contexts)
+        combined=t/"combined_file_contexts"
+        # Stock vendor contexts omit platform-defined generic vendor labels.
+        vendor_lines=contexts.read_text().splitlines()
+        keys={tuple(line.split()[:-1]) for line in vendor_lines if line.strip() and not line.lstrip().startswith("#")}
+        platform_lines=(ROOT/"tools/android11-vendor-file-contexts").read_text().splitlines()
+        combined.write_text("\n".join([line for line in platform_lines if line.strip() and not line.lstrip().startswith("#") and tuple(line.split()[:-1]) not in keys]+vendor_lines)+"\n")
+        labeler=Labeler(combined)
         file_rules=configs(source/"etc/fs_config_files")
         dir_rules=configs(source/"etc/fs_config_dirs")
         manifest={}
