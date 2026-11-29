@@ -1,0 +1,44 @@
+name: Audit M11 VNDK 33 SDM450 donor
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['tools/audit-vndk32-donor.py', '.github/workflows/audit-m11-donor.yml']
+permissions:
+  contents: write
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install sparse image and ELF tools
+        run: sudo apt-get update -qq && sudo apt-get install -y android-sdk-libsparse-utils e2fsprogs binutils
+      - name: Verify published donor image and inspect read-only
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d)"
+          mkdir -p "$work/mnt" artifacts
+          loop=""
+          cleanup() {
+            if mountpoint -q "$work/mnt"; then sudo umount "$work/mnt"; fi
+            if [ -n "$loop" ]; then sudo losetup -d "$loop"; fi
+            rm -rf "$work"
+          }
+          trap cleanup EXIT
+          curl -fL --retry 3 https://github.com/ifoodplayer/android_device_samsung_m11q/releases/download/v1.4.0/vendor.img -o "$work/vendor.img"
+          printf '%s  %s\n' 575c25b9eaaed603cffc8d222bf3c12353ff69f3e80b973f463071d4dffd1f52 "$work/vendor.img" | sha256sum -c -
+          if [ "$(od -An -tx1 -N4 "$work/vendor.img" | tr -d ' \n')" = 3aff26ed ]; then
+            simg2img "$work/vendor.img" "$work/raw.img"
+          else
+            mv "$work/vendor.img" "$work/raw.img"
+          fi
+          loop="$(sudo losetup --find --show --read-only "$work/raw.img")"
+          sudo mount -t ext4 -o ro,noload,nosuid,nodev,noexec "$loop" "$work/mnt"
+          sudo python3 tools/audit-vndk32-donor.py "$work/mnt" artifacts/m11-vndk33-audit.json --minimum-vndk 33
+          sudo chown -R "$(id -u):$(id -g)" artifacts
+          sha256sum artifacts/m11-vndk33-audit.json > artifacts/SHA256SUMS
+      - name: Publish verified donor audit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "m11-vndk33-audit-${GITHUB_SHA:0:12}" --target "$GITHUB_SHA" --prerelease --title "M11 VNDK 33 SDM450 donor audit" --notes "Read-only inspection of hash-pinned M11 custom vendor release v1.4.0. Report verifies the declared donor VNDK and inventories changes. This is not a port, flashable image, or proof of binary ABI compatibility." artifacts/*

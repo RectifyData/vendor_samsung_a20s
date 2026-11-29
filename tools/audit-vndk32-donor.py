@@ -44,19 +44,20 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("donor", type=Path)
     ap.add_argument("report", type=Path)
+    ap.add_argument("--minimum-vndk", type=int, default=32)
     args = ap.parse_args()
     donor = args.donor.resolve()
     props = properties(donor)
     base = properties(ROOT)
     v = props.get("ro.vndk.version", "")
-    if not v.isdigit() or int(v) < 32:
-        raise RuntimeError("Donor fails VNDK >= 32: " + repr(v))
+    if not v.isdigit() or int(v) < args.minimum_vndk:
+        raise RuntimeError("Donor fails minimum VNDK: " + repr(v))
     report = {"donor_vndk": int(v), "base_vndk": base.get("ro.vndk.version"),
-              "minimum_target_vndk": 32, "donor_verified_property": True,
-              "base_meets_target": base.get("ro.vndk.version", "").isdigit() and int(base["ro.vndk.version"]) >= 32,
+              "minimum_target_vndk": args.minimum_vndk, "donor_verified_property": True,
+              "base_meets_target": base.get("ro.vndk.version", "").isdigit() and int(base["ro.vndk.version"]) >= args.minimum_vndk,
               "boot_verified": False, "imported_files": [],
               "properties": {k: val for k,val in props.items() if any(s in k for s in ("fingerprint","vndk","version.sdk","security_patch","first_api_level"))},
-              "configs": [], "elf_candidates": []}
+              "configs": [], "elf_candidates": [], "donor_only": [], "base_only": [], "identical_elf": []}
     for directory, subdirs, files in os.walk(donor, followlinks=False):
         subdirs[:] = sorted(d for d in subdirs if not (Path(directory)/d).is_symlink())
         for filename in sorted(files):
@@ -66,6 +67,7 @@ def main():
             rel = p.relative_to(donor)
             dest = ROOT/rel
             if not regular(dest):
+                report["donor_only"].append(str(rel))
                 continue
             if rel.parts[0] == "etc" and p.suffix in (".xml", ".conf", ".rc", ".policy"):
                 a,b = sha(dest),sha(p)
@@ -82,6 +84,7 @@ def main():
                 if p.suffix != ".so" and rel.parts[0] != "bin":
                     continue
                 if sha(p) == sha(dest):
+                    report["identical_elf"].append(str(rel))
                     continue
                 a,b = elf_info(dest),elf_info(p)
                 if a and b:
@@ -89,8 +92,19 @@ def main():
                         "same_architecture": (a["class"],a["machine"])==(b["class"],b["machine"]),
                         "added_dependencies": sorted(set(b["needed"])-set(a["needed"])),
                         "disposition": "ABI, symbol versions, kernel interface and runtime verification required; not imported"})
+    for directory in ("bin", "lib", "lib64", "etc", "firmware", "odm"):
+        for p in (ROOT / directory).rglob("*"):
+            if regular(p) and not regular(donor / p.relative_to(ROOT)):
+                report["base_only"].append(str(p.relative_to(ROOT)))
     args.report.write_text(json.dumps(report,indent=2)+"\n")
     print("Verified donor VNDK:", v, "A20s base VNDK:", base.get("ro.vndk.version"))
     print("Changed matching configs:",len(report["configs"]),"changed matching ELF files:",len(report["elf_candidates"]))
+    print("Identical ELF candidates:", len(report["identical_elf"]), "donor-only files:", len(report["donor_only"]), "base-only files:", len(report["base_only"]))
+    for x in report["elf_candidates"]:
+        if x["path"].startswith(("lib/libutils", "lib64/libutils", "bin/hw/android.hardware.usb", "lib/hw/camera", "lib64/libsec-ril", "lib/android.hardware", "lib64/android.hardware")):
+            print("CANDIDATE", x["path"], "same architecture", x["same_architecture"], "new needed", ",".join(x["added_dependencies"]))
+    for x in report["donor_only"]:
+        if "libutils-v30" in x or "android.hardware.usb" in x:
+            print("DONOR ONLY", x)
 if __name__=="__main__":
     main()

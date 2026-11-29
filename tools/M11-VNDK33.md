@@ -1,0 +1,7 @@
+# M11 VNDK 33 migration
+
+Selected donor: [M11 v1.4.0](https://github.com/ifoodplayer/android_device_samsung_m11q/releases/tag/v1.4.0), hash-pinned vendor image 575c25b9eaaed603cffc8d222bf3c12353ff69f3e80b973f463071d4dffd1f52. Source reference: [m11q tree](https://github.com/ifoodplayer/android_device_samsung_m11q/tree/9f0a3721f352bb6b371228a331598e15bfa08e80), lineage-19.1. The source branch may not reproduce the published Android 13 vendor; use the release image to verify VNDK.
+
+Board: msm8953/SDM450, arm64 + arm32, 64-bit Binder, kernel 4.9, Adreno 506. Release identifies M115FXXU3BVD1 and A207FXXS4CVL1 firmware bases. The source tree includes VNDK30 libutils compatibility shims in both architectures, source-built USB basic, audio and other HALs, and RIL/camera blob fixups. A20s has 64-bit libsec-ril versus M11 source's 32-bit variant, so don't blindly apply RIL changes. A20s USB service is wahoo 1.1 versus M11 basic 1.0; don't replace its init and manifest separately. Preserve A207M device-specific camera, display, touch, radio, sensor calibration, partition maps and TEE firmware.
+
+The audit checks the actual release's VNDK >=33, hash, file inventory, ELF architecture and DT_NEEDED differences. No executable or firmware transplant until its complete dependency and device contract is checked. Keep the existing VNDK30 reconstruction separately labelled, not a final Android 17 target. This commit does not create a VNDK33 A20s image.
