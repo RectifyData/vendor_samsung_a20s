@@ -1,0 +1,122 @@
+name: Stage M11 vendor migration against A20s custom kernel
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/stage-m11-migration.yml']
+permissions:
+  contents: write
+jobs:
+  stage:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install inspection tools
+        run: sudo apt-get update -qq && sudo apt-get install -y android-sdk-libsparse-utils e2fsprogs binutils
+      - name: Stage narrowly scoped ABI-compatible donor candidates
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d)"
+          mkdir -p "$work/mnt" artifacts
+          loop=""
+          cleanup() {
+            if mountpoint -q "$work/mnt"; then sudo umount "$work/mnt"; fi
+            if [ -n "$loop" ]; then sudo losetup -d "$loop"; fi
+            rm -rf "$work"
+          }
+          trap cleanup EXIT
+          curl -fL --retry 3 https://github.com/ifoodplayer/android_device_samsung_m11q/releases/download/v1.4.0/vendor.img -o "$work/vendor.img"
+          printf '%s  %s\n' 575c25b9eaaed603cffc8d222bf3c12353ff69f3e80b973f463071d4dffd1f52 "$work/vendor.img" | sha256sum -c -
+          if [ "$(od -An -tx1 -N4 "$work/vendor.img" | tr -d ' \n')" = 3aff26ed ]; then
+            simg2img "$work/vendor.img" "$work/raw.img"
+          else
+            mv "$work/vendor.img" "$work/raw.img"
+          fi
+          loop="$(sudo losetup --find --show --read-only "$work/raw.img")"
+          sudo mount -t ext4 -o ro,noload,nosuid,nodev,noexec "$loop" "$work/mnt"
+          curl -fL --retry 3 https://raw.githubusercontent.com/RectifyData/test/e97569ee14e8dd2d83034770933d6bfec04245e8/arch/arm64/configs/a20s_eur_open_defconfig -o artifacts/kernel-source-defconfig.txt
+          sudo python3 - "$work/mnt" <<'PY'
+          import hashlib, json, pathlib, re, shutil, subprocess, sys, tarfile
+          sys.path.insert(0, "tools")
+          from importlib.machinery import SourceFileLoader
+          audit = SourceFileLoader("audit", "tools/audit-vndk32-donor.py").load_module()
+          root = pathlib.Path.cwd()
+          donor = pathlib.Path(sys.argv[1])
+          props = audit.properties(donor)
+          if props.get("ro.vndk.version") != "33":
+              raise SystemExit("Donor VNDK does not match pinned audit")
+          config = (root/"artifacts/kernel-source-defconfig.txt").read_text().splitlines()
+          required = ["ANDROID_BINDER_IPC", "BPF_SYSCALL", "PSI", "ASHMEM", "SECCOMP", "OVERLAY_FS", "KSU"]
+          missing = [x for x in required if "CONFIG_"+x+"=y" not in config]
+          if missing:
+              raise SystemExit("Missing source-config requirements: "+str(missing))
+          # Only utility libraries, never HAL services, firmware, calibration or RIL.
+          allowed = re.compile(r"lib(?:audioparsers|audioalsa|audioroute|audioutils|tinyalsa|tinycompress|grallocutils|qdutils|sdm-disp-vndapis)\.so")
+          def dyn(p):
+              output = subprocess.check_output(["readelf","--wide","--dyn-syms",str(p)],text=True)
+              exports, imports = set(), set()
+              for line in output.splitlines():
+                  a=line.split()
+                  if len(a)<8 or not re.fullmatch(r"\d+:",a[0]) or a[4] not in ("GLOBAL","WEAK","UNIQUE"):
+                      continue
+                  name=a[7].replace("@@","@")
+                  if a[6]=="UND":
+                      imports.add((name,a[3],a[4]))
+                  elif a[5] in ("DEFAULT","PROTECTED"):
+                      exports.add((name,a[3],a[4],a[2] if a[3] in ("OBJECT","TLS") else ""))
+              dynamic=subprocess.check_output(["readelf","-d",str(p)],text=True)
+              soname=re.findall(r"\(SONAME\).*\[([^\]]+)\]",dynamic)
+              return exports, imports, soname
+          report={"kernel":"RectifyData/test@e97569ee14e8dd2d83034770933d6bfec04245e8","donor_vndk":33,"base_vndk":audit.properties(root).get("ro.vndk.version"),"runtime_verified":False,"flashable":False,"candidates":[]}
+          overlay=root/"artifacts/overlay"
+          overlay.mkdir()
+          for dirname in ("lib","lib64"):
+              for p in sorted((root/dirname).glob("*.so")):
+                  if not allowed.fullmatch(p.name):
+                      continue
+                  rel=p.relative_to(root)
+                  q=donor/rel
+                  if not audit.regular(p) or not audit.regular(q):
+                      continue
+                  if audit.sha(p)==audit.sha(q):
+                      continue
+                  a,b=audit.elf_info(p),audit.elf_info(q)
+                  reasons=[]
+                  if not a or not b:
+                      reasons.append("not ELF")
+                  elif (a["class"],a["machine"],a["needed"])!=(b["class"],b["machine"],b["needed"]):
+                      reasons.append("architecture or DT_NEEDED differs")
+                  if not reasons:
+                      ae,ai,an=dyn(p)
+                      be,bi,bn=dyn(q)
+                      if an!=bn: reasons.append("SONAME differs")
+                      if not ae or not ae.issubset(be): reasons.append("exports missing or changed")
+                      if not bi.issubset(ai): reasons.append("new dynamic imports")
+                  row={"path":str(rel),"base_sha256":audit.sha(p),"donor_sha256":audit.sha(q),"rejections":reasons,"staged":not reasons}
+                  report["candidates"].append(row)
+                  if not reasons:
+                      out=overlay/rel
+                      out.parent.mkdir(parents=True,exist_ok=True)
+                      shutil.copyfile(q,out)
+                      if audit.sha(out)!=row["donor_sha256"]: raise SystemExit("Copy verification failed")
+          report["staged_count"]=sum(x["staged"] for x in report["candidates"])
+          report["limitations"]="Static ABI screening only; no dependency namespace, semantic ABI, SELinux, VINTF or boot certification. Base VNDK is unchanged."
+          (root/"artifacts/migration-report.json").write_text(json.dumps(report,indent=2)+"\n")
+          if report["staged_count"]:
+              with tarfile.open(root/"artifacts/review-overlay.tar.gz","w:gz") as tar:
+                  for p in sorted(overlay.rglob("*.so")):
+                      tar.add(p,arcname=str(p.relative_to(overlay)))
+          shutil.rmtree(overlay)
+          print("Staged",report["staged_count"],"candidate libraries for review")
+          PY
+          sudo chown -R "$(id -u):$(id -g)" artifacts
+          (cd artifacts && sha256sum * > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: m11-migration-stage
+          path: artifacts/
+      - name: Publish migration review prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "m11-migration-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" artifacts/* --target "$GITHUB_SHA" --prerelease --title "A20s M11 VNDK33 migration stage" --notes "Static candidate staging against RectifyData/test e97569e. Not a flashable vendor image. Base VNDK unchanged; runtime compatibility untested. Review migration-report.json before using any overlay."
