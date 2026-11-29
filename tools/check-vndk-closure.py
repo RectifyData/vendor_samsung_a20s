@@ -26,6 +26,11 @@ and port-m11-vendor.yml do not check:
 No ABI compatibility, symbol versioning or SELinux judgement is made
 here; run audit-vndk32-donor.py's per-file screen first. This script
 only checks presence by name.
+
+A file that fails to parse as ELF (readelf errors, truncated,
+corrupt, or not actually ELF despite the .so name) is never a crash:
+it is recorded in the report under "unreadable" and otherwise
+skipped, so one bad file cannot take down the whole check.
 """
 import argparse
 import json
@@ -52,29 +57,57 @@ def apex_set(abi):
     return load(f"llndk.{abi}.txt") | load("vndksp.txt")
 
 
+def is_elf(path):
+    try:
+        with path.open("rb") as f:
+            return f.read(4) == b"\x7fELF"
+    except OSError:
+        return False
+
+
 def dynamic(path):
-    return subprocess.run(
-        ["readelf", "-d", str(path)], capture_output=True, text=True, check=True
-    ).stdout
+    """readelf -d output, or None if the file can't be parsed as ELF.
+
+    Never raises: a file that is ELF-magic but truncated, stripped of
+    its dynamic section, or otherwise unreadable by readelf is treated
+    as unreadable rather than crashing the whole check.
+    """
+    try:
+        r = subprocess.run(
+            ["readelf", "-d", str(path)], capture_output=True, text=True, timeout=20
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if r.returncode != 0:
+        return None
+    return r.stdout
 
 
 def needed(path):
-    return NEEDED_RE.findall(dynamic(path))
+    out = dynamic(path)
+    return NEEDED_RE.findall(out) if out is not None else []
 
 
 def soname(path):
-    m = SONAME_RE.search(dynamic(path))
-    return m.group(1) if m else path.name
+    out = dynamic(path)
+    if out is not None:
+        m = SONAME_RE.search(out)
+        if m:
+            return m.group(1)
+    return path.name
 
 
 def vendor_index(lib_dir):
-    by_name = {}
+    by_name, unreadable = {}, []
     for p in sorted(lib_dir.rglob("*.so")):
         if p.is_symlink() or not p.is_file():
             continue
+        if not is_elf(p):
+            unreadable.append(str(p))
+            continue
         by_name[soname(p)] = p
         by_name.setdefault(p.name, p)
-    return by_name
+    return by_name, unreadable
 
 
 def closure(start, vendor_by_name, apex, system_provides):
@@ -117,9 +150,11 @@ def main():
     report = {
         "conflicts": [],
         "candidates": [],
+        "unreadable": [],
         "system_provides_supplied": bool(args.system_provides),
         "note": "a candidate with unresolved_names is not rejected; it is a required manual check against the "
-                "target GSI's /system and /product before it can be treated as a compatibility piece",
+                "target GSI's /system and /product before it can be treated as a compatibility piece. "
+                "a path listed under unreadable could not be parsed as ELF and was skipped, not rejected.",
     }
 
     indexes = {}
@@ -128,8 +163,9 @@ def main():
         if not d.is_dir():
             continue
         apex = apex_set(abi)
-        by_name = vendor_index(d)
+        by_name, unreadable = vendor_index(d)
         indexes[dirname] = (abi, apex, by_name)
+        report["unreadable"].extend(unreadable)
         for name, p in by_name.items():
             if name in apex:
                 report["conflicts"].append({
@@ -146,6 +182,9 @@ def main():
         if info is None or not p.is_file():
             report["candidates"].append({"path": rel, "error": "not under lib/ or lib64/, or file missing"})
             continue
+        if not is_elf(p):
+            report["candidates"].append({"path": rel, "error": "not parseable as ELF"})
+            continue
         abi, apex, by_name = info
         missing = closure(p, by_name, apex, system_provides)
         report["candidates"].append({
@@ -160,6 +199,8 @@ def main():
     unresolved_count = sum(1 for c in report["candidates"] if c.get("unresolved_names"))
     print(f"VNDK 33 APEX conflicts: {conflict_count}")
     print(f"Candidates with unresolved dependencies (manual check against target GSI required): {unresolved_count}")
+    if report["unreadable"]:
+        print(f"Skipped {len(report['unreadable'])} .so path(s) that did not parse as ELF (see report)", file=sys.stderr)
     if conflict_count:
         print("Failing: a vendor-shipped library conflicts with the VNDK 33 APEX namespace.", file=sys.stderr)
         sys.exit(1)
