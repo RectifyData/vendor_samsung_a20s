@@ -1,0 +1,61 @@
+{
+  "base": "c708f666ab857d8c6ba1f1673715defa3a5fb3e8",
+  "firmware": "A207MUBS4CWF1",
+  "size": 1006632960,
+  "files": [
+    {
+      "path": "etc/media_codecs.xml",
+      "oldBlob": "ebcd47473daf43e21da5779b47efd1e1c6fd968c"
+    },
+    {
+      "path": "etc/media_codecs_8953.xml",
+      "oldBlob": "7e02a60ebddbec6eccf66d4fcf40a9fd01ad6415"
+    },
+    {
+      "path": "etc/media_codecs_vendor.xml",
+      "oldBlob": "8f1bb01e4ac54bdf4175e8510088c804acca064b"
+    },
+    {
+      "path": "etc/media_codecs_vendor_v1.xml",
+      "oldBlob": "ebcd47473daf43e21da5779b47efd1e1c6fd968c"
+    },
+    {
+      "path": "etc/media_codecs_performance.xml",
+      "oldBlob": "440127b9c858dcc10fce1807036c1a2852d4b960"
+    },
+    {
+      "path": "etc/media_codecs_performance_8953.xml",
+      "oldBlob": "a1f6205f4a2e7ce74d920d99d6f93c2f20b551f2"
+    },
+    {
+      "path": "etc/media_codecs_performance_v1.xml",
+      "oldBlob": "440127b9c858dcc10fce1807036c1a2852d4b960"
+    },
+    {
+      "path": "etc/fstab.qcom",
+      "oldBlob": "f19a9a3a33e62c4dd4160345bcb6c4a843c42041"
+    },
+    {
+      "path": "etc/audio_policy_configuration.xml",
+      "oldBlob": "088613ef2aca3991fef1e2922afcb98326195777"
+    },
+    {
+      "path": "etc/audio_policy_configuration_sec.xml",
+      "oldBlob": "af0006855869ebc3891688e8060c57e0faad818f"
+    },
+    {
+      "path": "bin/init.qcom.post_boot.sh",
+      "oldBlob": "fc0d8c8f07d8cd358432fd82dcb32b316ad41c29"
+    },
+    {
+      "path": "etc/init/vaultkeeper_common.rc",
+      "oldBlob": "080713006310ec3f2432a257a774467e20037cd5",
+      "delete": true
+    },
+    {
+      "path": "etc/vintf/manifest/vaultkeeper_manifest.xml",
+      "oldBlob": "16bedf73b04d2f4a517f42b8bdc67ef5c67b3182",
+      "delete": true
+    }
+  ]
+}

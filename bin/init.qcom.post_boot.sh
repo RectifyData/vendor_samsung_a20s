@@ -586,6 +586,11 @@ KernelVersionA=${KernelVersionStr:0:1}
 KernelVersionB=${KernelVersionS%.*}
 
 function configure_zram_parameters() {
+    # Leave already initialized or active swap alone (including GSI-owned zram).
+    [ -r /sys/block/zram0/disksize ] || return
+    [ -r /proc/swaps ] || return
+    grep -qE '(^|/)zram0[[:space:]]' /proc/swaps && return
+    [ "$(cat /sys/block/zram0/disksize)" = "0" ] || return
     MemTotalStr=`cat /proc/meminfo | grep MemTotal`
     MemTotal=${MemTotalStr:16:8}
 
@@ -595,13 +600,15 @@ function configure_zram_parameters() {
     # For 512MB Go device, size = 384MB, set same for Non-Go.
     # For 1GB Go device, size = 768MB, set same for Non-Go.
     # For 2GB Go device, size = 1536MB, set same for Non-Go.
-    # For >2GB Non-Go devices, size = 50% of RAM size. Limit the size to 4GB.
+    # For 3GB devices, size = 2048MiB; larger devices retain the stock rule.
     # And enable lz4 zram compression for Go targets.
 
     let RamSizeGB="( $MemTotal / 1048576 ) + 1"
     diskSizeUnit=M
     if [ $RamSizeGB -le 2 ]; then
         let zRamSizeMB="( $RamSizeGB * 1024 ) * 3 / 4"
+    elif [ "$RamSizeGB" -eq 3 ]; then
+        zRamSizeMB=2048
     else
         let zRamSizeMB="( $RamSizeGB * 1024 ) / 2"
     fi
@@ -619,7 +626,7 @@ function configure_zram_parameters() {
         if [ -f /sys/block/zram0/use_dedup ]; then
             echo 1 > /sys/block/zram0/use_dedup
         fi
-        echo "$zRamSizeMB""$diskSizeUnit" > /sys/block/zram0/disksize
+        echo "$zRamSizeMB""$diskSizeUnit" > /sys/block/zram0/disksize || return
 
         # ZRAM may use more memory than it saves if SLAB_STORE_USER
         # debug option is enabled.
@@ -630,7 +637,7 @@ function configure_zram_parameters() {
             echo 0 > /sys/kernel/slab/zspage/store_user
         fi
 
-        mkswap /dev/block/zram0
+        mkswap /dev/block/zram0 || return
         swapon /dev/block/zram0 -p 32758
     fi
 }
