@@ -152,6 +152,29 @@ jobs:
           (root/"artifacts/migration-report.json").write_text(json.dumps(report,indent=2)+"\n")
           PY
           git diff --name-only
+      - name: Check VNDK 33 APEX conflicts and dependency closure
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, pathlib
+          applied = json.loads(pathlib.Path("artifacts/migration-report.json").read_text())["applied_files"]
+          pathlib.Path("artifacts/closure-candidates.txt").write_text("\n".join(applied) + ("\n" if applied else ""))
+          PY
+          args=()
+          while IFS= read -r rel; do
+            [ -n "$rel" ] && args+=(--candidate "$rel")
+          done < artifacts/closure-candidates.txt
+          # No per-device /system or /product listing is available in this job, so
+          # unresolved dependencies are reported, not auto-rejected; see the report's
+          # "note" field. A conflict with the VNDK 33 APEX namespace does fail here.
+          python3 tools/check-vndk-closure.py . artifacts/vndk33-closure.json "${args[@]}"
+          python3 - <<'PY'
+          import json, pathlib
+          p = pathlib.Path("artifacts/migration-report.json")
+          report = json.loads(p.read_text())
+          report["vndk33_closure"] = json.loads(pathlib.Path("artifacts/vndk33-closure.json").read_text())
+          p.write_text(json.dumps(report, indent=2) + "\n")
+          PY
       - name: Build actual 960 MiB raw ext4 hybrid vendor
         run: |
           set -euo pipefail
@@ -183,4 +206,4 @@ jobs:
       - name: Publish experimental hybrid vendor image
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "a207m-m11-hybrid-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" artifacts/* --target "$GITHUB_SHA" --prerelease --title "A207M M11 hybrid vendor - early port" --notes "Actual 960 MiB raw ext4 image with statically screened M11 donor libraries and verified image contents. Retains A207M hardware configuration and original VNDK declaration. Not a completed VNDK33 port, not AVB signed, not boot tested. Do not flash as a stable or verified compatible build. See migration-report.json."
+        run: gh release create "a207m-m11-hybrid-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" artifacts/* --target "$GITHUB_SHA" --prerelease --title "A207M M11 hybrid vendor - early port" --notes "Actual 960 MiB raw ext4 image with statically screened M11 donor libraries and verified image contents. Retains A207M hardware configuration and original VNDK declaration. Not a completed VNDK33 port, not AVB signed, not boot tested. See migration-report.json, including its vndk33_closure section: any unresolved_names there still need checking against the target GSI's /system and /product before use. Do not flash as a stable or verified compatible build."
