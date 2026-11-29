@@ -866,6 +866,7 @@ function start_hbtp()
         # if [ "charger" != $bootmode ]; then
         #         start vendor.hbtp
         # fi
+    : # Preserve the disabled stock function as a valid no-op.
 }
 
 case "$target" in
