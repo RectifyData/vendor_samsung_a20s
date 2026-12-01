@@ -1,0 +1,48 @@
+#!/usr/bin/env python3
+"""Check clean stock baseline and the narrowly scoped GSI bring-up edits."""
+import subprocess, re, pathlib
+ROOT=pathlib.Path(__file__).resolve().parents[1]
+BASE="c708f666ab857d8c6ba1f1673715defa3a5fb3e8"
+def git(*args):
+    return subprocess.check_output(["git","-C",str(ROOT),*args])
+def require(ok,msg):
+    if not ok: raise RuntimeError(msg)
+def read(p): return (ROOT/p).read_bytes()
+def original(p): return git("show",BASE+":"+p)
+p="etc/selinux/vendor_sepolicy.cil"
+expected=original(p)
+for alias in ("felicalock","felica","mfw","mfs","mfm","mfc"):
+    for line in (f"(typealias {alias})\n", f"(typealiasactual {alias} felica_app)\n"):
+        b=line.encode()
+        require(expected.count(b)==1,"unexpected alias "+alias)
+        expected=expected.replace(b,b"",1)
+require(read(p)==expected,"unreviewed SELinux edits")
+p="etc/selinux/vendor_property_contexts"
+old=b"vendor.bluetooth_fw_ver   u:object_r:vendor_btfw_prop:s0"
+require(original(p).count(old)==1,"unexpected Bluetooth context")
+require(read(p)==original(p).replace(old,old+b" exact string",1),"unreviewed property edits")
+seen=set()
+for n,line in enumerate(read(p).decode().splitlines(),1):
+    tok=line.split("#",1)[0].split()
+    if not tok: continue
+    require(len(tok)>=2 and (len(tok)==2 or tok[2] in ("exact","prefix")),f"property syntax {n}")
+    key=(tok[0],tok[2] if len(tok)>2 else "prefix")
+    require(key not in seen,f"duplicate property {key}")
+    seen.add(key)
+p="ueventd.rc"
+expected=original(p).replace(b"/sys/kernel/qvr_external_sensor/fd  0660  system  system",b"/sys/kernel/qvr_external_sensor fd 0660 system system").replace(b"\n*/\n",b"\n# Removed stray C-style comment terminator\n")
+require(read(p)==expected,"unexpected ueventd edits")
+for n,line in enumerate(read(p).decode().splitlines(),1):
+    tok=line.split("#",1)[0].split()
+    if not tok: continue
+    if tok[0].startswith("/sys/"): require(len(tok) in (5,6),f"sysfs syntax {n}")
+    require(tok[0]!="*/",f"stray comment {n}")
+removed={"etc/selinux/"+n for n in ("precompiled_sepolicy","precompiled_sepolicy.plat_sepolicy_and_mapping.sha256","precompiled_sepolicy.product_sepolicy_and_mapping.sha256","precompiled_sepolicy.system_ext_sepolicy_and_mapping.sha256")}
+for p in removed: require(not (ROOT/p).exists(),"stale policy cache "+p)
+allowed=removed|{"etc/selinux/vendor_sepolicy.cil","etc/selinux/vendor_property_contexts","ueventd.rc"}
+changed=set(git("diff","--name-only",BASE,"HEAD").decode().splitlines())
+require({p for p in changed if not p.startswith((".github/","tools/")) and p!="README.md"}==allowed,"unexpected vendor payload changes")
+for p in ("bin/boringssl_self_test32","bin/boringssl_self_test64","etc/init/boringssl_self_test.rc","etc/fstab.qcom","build.prop"):
+    require(read(p)==original(p),"stock file changed "+p)
+    if p.startswith("bin/"): require((ROOT/p).stat().st_mode & 0o111,"missing executable bit "+p)
+print(f"Verified {len(seen)} property rules, six alias pairs, ueventd syntax, stock payload delta, BoringSSL and fstab.")
