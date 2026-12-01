@@ -39,7 +39,7 @@ for n,line in enumerate(read(p).decode().splitlines(),1):
     require(tok[0]!="*/",f"stray comment {n}")
 removed={"etc/selinux/"+n for n in ("precompiled_sepolicy","precompiled_sepolicy.plat_sepolicy_and_mapping.sha256","precompiled_sepolicy.product_sepolicy_and_mapping.sha256","precompiled_sepolicy.system_ext_sepolicy_and_mapping.sha256")}
 for p in removed: require(not (ROOT/p).exists(),"stale policy cache "+p)
-allowed=removed|{"etc/selinux/vendor_sepolicy.cil","etc/selinux/vendor_property_contexts","ueventd.rc","etc/fstab.qcom"}
+allowed=removed|{"etc/selinux/vendor_sepolicy.cil","etc/selinux/vendor_property_contexts","ueventd.rc","etc/fstab.qcom","etc/init/hw/init.qcom.rc"}
 changed=set(git("diff","--name-only",BASE,"HEAD").decode().splitlines())
 require({p for p in changed if not p.startswith((".github/","tools/")) and p!="README.md"}==allowed,"unexpected vendor payload changes")
 for p in ("bin/boringssl_self_test32","bin/boringssl_self_test64","etc/init/boringssl_self_test.rc","build.prop"):
@@ -54,4 +54,13 @@ require(all(len(row)==5 for row in rows),"invalid fstab column count")
 data=[row for row in rows if row[1]=="/data"]
 require(len(data)==1,"unexpected data entries")
 require(not any(x.split("=")[0] in ("fileencryption","forceencrypt","forcefdeorfbe","encryptable","metadata_encryption","keydirectory") for x in data[0][4].split(",")),"encryption flag remains")
+p="etc/init/hw/init.qcom.rc"
+old="    exec u:r:vendor_modprobe:s0 -- /vendor/bin/modprobe -a -d /vendor/lib/modules msm_11ad_proxy".encode()
+new="    # SM-A207M vendor contains no msm_11ad_proxy module or alias; omit stale optional WiGig load.".encode()
+require(original(p).count(old)==1 and read(p)==original(p).replace(old,new,1),"unexpected optional module init change")
+require(not (ROOT/"lib/modules/msm_11ad_proxy.ko").exists(),"WiGig module now exists; review init")
+require(b"msm_11ad_proxy" not in read("lib/modules/modules.alias") and b"msm_11ad_proxy" not in read("lib/modules/modules.dep"),"WiGig module metadata changed")
+for line in read("lib/modules/modules.dep").decode().splitlines():
+    for entry in line.replace(":"," ").split():
+        require(entry.startswith("/vendor/lib/modules/") and (ROOT/entry[len("/vendor/"):]).is_file(),"missing module dependency "+entry)
 print(f"Verified {len(seen)} property rules, six alias pairs, ueventd syntax, stock payload delta, BoringSSL and fstab.")
