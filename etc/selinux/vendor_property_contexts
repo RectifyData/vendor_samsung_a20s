@@ -387,7 +387,7 @@ persist.vendor.camera u:object_r:vendor_camera_prop:s0
 persist.radio.psensor.rawdata      u:object_r:vendor_radio_prop:s0
 persist.radio.psensor.3cmoffset    u:object_r:vendor_radio_prop:s0
 #Bug 603254,fengxu,add,2020/12/03,Add the wifi/bt firmware version info file
-vendor.bluetooth_fw_ver   u:object_r:vendor_btfw_prop:s0
+vendor.bluetooth_fw_ver   u:object_r:vendor_btfw_prop:s0 exact string
 
 #+chk72579, penghui.wt, add, 20201215, set sim status for MMIGroup
 odm.ril.radio.status.sim1 u:object_r:vendor_radio_prop:s0
