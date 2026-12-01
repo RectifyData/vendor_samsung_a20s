@@ -76,6 +76,12 @@ def metadata(path,st,records):
             mode,uid,gid,caps=m,u,g,c
             matched=pattern
             break
+    # Match the original Samsung wifi.rc intent before mounting vendor read-only.
+    if name=="vendor/etc/wifi/indoorchannel.info":
+        if not stat.S_ISREG(st.st_mode):
+            raise RuntimeError("Unexpected indoorchannel.info inode")
+        uid,gid,mode=1000,1010,0o664
+        matched="stock wifi.rc ownership/mode applied at image construction"
     return {"uid":uid,"gid":gid,"mode":mode,"capabilities":caps,"rule":matched}
 
 def capbytes(c):
