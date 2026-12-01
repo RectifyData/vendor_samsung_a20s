@@ -124,6 +124,13 @@ def main():
         source=t/"tree"; source.mkdir()
         for d in DIRS: shutil.copytree(ROOT/d,source/d,symlinks=True)
         for f in FILES: shutil.copy2(ROOT/f,source/f,follow_symlinks=False)
+        # Git does not track empty directories. Stock fstab requires these
+        # mountpoints on the read-only vendor filesystem before mount_all.
+        for name in ("dsp", "firmware_mnt", "firmware-modem"):
+            target=source/name
+            if target.is_symlink() or (target.exists() and not target.is_dir()):
+                raise RuntimeError("Invalid firmware mountpoint: "+name)
+            target.mkdir(mode=0o755, exist_ok=True)
         image=t/"vendor.img"
         contexts=source/"etc/selinux/vendor_file_contexts"
         combined=t/"combined_file_contexts"
