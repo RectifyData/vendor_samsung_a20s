@@ -39,10 +39,19 @@ for n,line in enumerate(read(p).decode().splitlines(),1):
     require(tok[0]!="*/",f"stray comment {n}")
 removed={"etc/selinux/"+n for n in ("precompiled_sepolicy","precompiled_sepolicy.plat_sepolicy_and_mapping.sha256","precompiled_sepolicy.product_sepolicy_and_mapping.sha256","precompiled_sepolicy.system_ext_sepolicy_and_mapping.sha256")}
 for p in removed: require(not (ROOT/p).exists(),"stale policy cache "+p)
-allowed=removed|{"etc/selinux/vendor_sepolicy.cil","etc/selinux/vendor_property_contexts","ueventd.rc"}
+allowed=removed|{"etc/selinux/vendor_sepolicy.cil","etc/selinux/vendor_property_contexts","ueventd.rc","etc/fstab.qcom"}
 changed=set(git("diff","--name-only",BASE,"HEAD").decode().splitlines())
 require({p for p in changed if not p.startswith((".github/","tools/")) and p!="README.md"}==allowed,"unexpected vendor payload changes")
-for p in ("bin/boringssl_self_test32","bin/boringssl_self_test64","etc/init/boringssl_self_test.rc","etc/fstab.qcom","build.prop"):
+for p in ("bin/boringssl_self_test32","bin/boringssl_self_test64","etc/init/boringssl_self_test.rc","build.prop"):
     require(read(p)==original(p),"stock file changed "+p)
     if p.startswith("bin/"): require((ROOT/p).stat().st_mode & 0o111,"missing executable bit "+p)
+p="etc/fstab.qcom"
+old=original(p)
+require(old.count(b",fileencryption=ice,")==1,"unexpected stock encryption flag")
+require(read(p)==old.replace(b",fileencryption=ice,",b",",1),"unexpected fstab change")
+rows=[l.split() for l in read(p).decode().splitlines() if l.strip() and not l.lstrip().startswith("#")]
+require(all(len(row)==5 for row in rows),"invalid fstab column count")
+data=[row for row in rows if row[1]=="/data"]
+require(len(data)==1,"unexpected data entries")
+require(not any(x.split("=")[0] in ("fileencryption","forceencrypt","forcefdeorfbe","encryptable","metadata_encryption","keydirectory") for x in data[0][4].split(",")),"encryption flag remains")
 print(f"Verified {len(seen)} property rules, six alias pairs, ueventd syntax, stock payload delta, BoringSSL and fstab.")
