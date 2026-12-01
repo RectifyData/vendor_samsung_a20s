@@ -126,11 +126,24 @@ def main():
         for f in FILES: shutil.copy2(ROOT/f,source/f,follow_symlinks=False)
         # Git does not track empty directories. Stock fstab requires these
         # mountpoints on the read-only vendor filesystem before mount_all.
-        for name in ("dsp", "firmware_mnt", "firmware-modem"):
+        # Derive actual vendor mount targets from the fstab, not a fixed list.
+        mountpoints=set()
+        for line in (source/"etc/fstab.qcom").read_text().splitlines():
+            row=line.split("#",1)[0].split()
+            if len(row)==5 and row[1].startswith("/vendor/"):
+                name=row[1][len("/vendor/"):]
+                if not name or any(part in ("", ".", "..") for part in name.split("/")):
+                    raise RuntimeError("Unsafe vendor mountpoint: "+name)
+                mountpoints.add(name)
+        if not {"dsp","firmware_mnt","firmware-modem"} <= mountpoints:
+            raise RuntimeError("Required firmware mountpoints missing from fstab")
+        # The GSI bootchecker expects this optional configuration directory.
+        mountpoints.add("etc/sysconfig")
+        for name in sorted(mountpoints):
             target=source/name
             if target.is_symlink() or (target.exists() and not target.is_dir()):
                 raise RuntimeError("Invalid firmware mountpoint: "+name)
-            target.mkdir(mode=0o755, exist_ok=True)
+            target.mkdir(mode=0o755, parents=True, exist_ok=True)
         image=t/"vendor.img"
         contexts=source/"etc/selinux/vendor_file_contexts"
         combined=t/"combined_file_contexts"

@@ -19,7 +19,8 @@ jobs:
       - name: Audit clean vendor source
         run: |
           python3 tools/validate-source.py
-          python3 -m py_compile tools/reconstruct-vendor.py
+          python3 -m py_compile tools/reconstruct-vendor.py tools/validate-source.py tools/audit-vendor.py
+          python3 tools/audit-vendor.py artifacts/vendor-audit.json
       - name: Reconstruct and verify every inode
         run: |
           mkdir -p artifacts
@@ -29,7 +30,7 @@ jobs:
           sha256sum -c vendor.img.sha256
           gzip -1 -k vendor.img
           gzip -t vendor.img.gz
-          sha256sum vendor.img.gz vendor.img.json > SHA256SUMS
+          sha256sum vendor.img.gz vendor.img.json vendor-audit.json > SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
           name: a20s-vendor-${{ github.sha }}
@@ -38,8 +39,9 @@ jobs:
             artifacts/vendor.img.sha256
             artifacts/vendor.img.json
             artifacts/SHA256SUMS
+            artifacts/vendor-audit.json
       - name: Publish reconstructed vendor prerelease
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "vendor-ext4-preview-${GITHUB_SHA:0:12}" --target "$GITHUB_SHA" --prerelease --title "SM-A207M reconstructed ext4 vendor (experimental)" --notes "960 MiB raw ext4, reconstructed from vendor dump. SELinux contexts and vendor fs_config overrides applied; other ownership/modes inferred from Android 11 defaults and Git. All files verified by read-only mount. Includes six target-specific SELinux alias corrections, Bluetooth exact-match context, and ueventd syntax fixes. Disables vendor userdata FBE request for unencrypted bring-up testing; existing encrypted data is not converted. Not stock-metadata-identical, not AVB signed, not boot tested. Do not flash as a proven stable image." artifacts/vendor.img.gz artifacts/vendor.img.sha256 artifacts/vendor.img.json artifacts/SHA256SUMS
+          gh release create "vendor-ext4-preview-${GITHUB_SHA:0:12}" --target "$GITHUB_SHA" --prerelease --title "SM-A207M reconstructed ext4 vendor (experimental)" --notes "960 MiB raw ext4, reconstructed from vendor dump. SELinux contexts and vendor fs_config overrides applied; other ownership/modes inferred from Android 11 defaults and Git. All files verified by read-only mount. Includes six target-specific SELinux alias corrections, Bluetooth exact-match context, ueventd syntax fixes, missing firmware mountpoints, stale WiGig module request removal, and obsolete read-only root mkdir removal. Includes a complete static vendor audit report. Disables vendor userdata FBE request for unencrypted bring-up testing; existing encrypted data is not converted. Not stock-metadata-identical, not AVB signed, not boot tested. Do not flash as a proven stable image." artifacts/vendor.img.gz artifacts/vendor.img.sha256 artifacts/vendor.img.json artifacts/SHA256SUMS artifacts/vendor-audit.json

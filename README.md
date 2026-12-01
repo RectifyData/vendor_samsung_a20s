@@ -7,3 +7,7 @@ The reconstruct workflow builds a 960 MiB raw ext4 vendor image from the Git dum
 ## Unencrypted bring-up preview
 
 Removes only `fileencryption=ice` from the vendor userdata fstab entry for experimental GSI testing, in response to `enablefilecrypto_failed` (K00R). This does not decrypt previously encrypted data. Back up data before testing; a clean unencrypted userdata filesystem may be necessary. Do not use this build for sensitive data. No automatic formatting or changes to EFS, keys, or crypto self-tests. Other system or boot fstab/init rules may still enforce encryption. Firmware mountpoint directories are restored during reconstruction.
+
+## Consolidated vendor audit
+
+Test3 and Test4: remove four legacy mkdir commands targeting GSI root symlinks/read-only directories, omit absent optional WiGig module, preserve the entire audio module load and verify every listed audio module and dependency. Reconstruct all vendor fstab mountpoints and the optional sysconfig directory. The release includes `vendor-audit.json`, covering init services/imports, XML, module aliases, unresolved symlinks and encryption commands across the dump. Findings are diagnostic, not proof of hardware failure; optional imports and external symlinks are not automatically removed. The long Test4 stall, missing system-side metadata mount, kernel cgroup/binderfs features, system-side init encryption requests and target-specific SELinux are unresolved runtime dependencies. No partition layout, firmware, keys, EFS, or kernel changes.

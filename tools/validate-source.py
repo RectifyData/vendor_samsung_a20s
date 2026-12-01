@@ -39,7 +39,7 @@ for n,line in enumerate(read(p).decode().splitlines(),1):
     require(tok[0]!="*/",f"stray comment {n}")
 removed={"etc/selinux/"+n for n in ("precompiled_sepolicy","precompiled_sepolicy.plat_sepolicy_and_mapping.sha256","precompiled_sepolicy.product_sepolicy_and_mapping.sha256","precompiled_sepolicy.system_ext_sepolicy_and_mapping.sha256")}
 for p in removed: require(not (ROOT/p).exists(),"stale policy cache "+p)
-allowed=removed|{"etc/selinux/vendor_sepolicy.cil","etc/selinux/vendor_property_contexts","ueventd.rc","etc/fstab.qcom","etc/init/hw/init.qcom.rc"}
+allowed=removed|{"etc/selinux/vendor_sepolicy.cil","etc/selinux/vendor_property_contexts","ueventd.rc","etc/fstab.qcom","etc/init/hw/init.qcom.rc","etc/init/hw/init.target.rc"}
 changed=set(git("diff","--name-only",BASE,"HEAD").decode().splitlines())
 require({p for p in changed if not p.startswith((".github/","tools/")) and p!="README.md"}==allowed,"unexpected vendor payload changes")
 for p in ("bin/boringssl_self_test32","bin/boringssl_self_test64","etc/init/boringssl_self_test.rc","build.prop"):
@@ -63,4 +63,15 @@ require(b"msm_11ad_proxy" not in read("lib/modules/modules.alias") and b"msm_11a
 for line in read("lib/modules/modules.dep").decode().splitlines():
     for entry in line.replace(":"," ").split():
         require(entry.startswith("/vendor/lib/modules/") and (ROOT/entry[len("/vendor/"):]).is_file(),"missing module dependency "+entry)
+p="etc/init/hw/init.target.rc"
+expected=original(p)
+for command in ["    mkdir /firmware 0771 system system","    mkdir /system 0777 root root","    mkdir /bt_firmware 0771 system system","    mkdir /dsp 0771 media media"]:
+    line=(command+"\n").encode()
+    require(expected.count(line)==1,"unexpected legacy root mkdir "+command)
+    expected=expected.replace(line,b"",1)
+require(read(p)==expected,"unexpected target init changes")
+for line in read(p).decode().splitlines():
+    if "modprobe -a -d /vendor/lib/modules " in line and not line.lstrip().startswith("#"):
+        for module in line.split("modprobe -a -d /vendor/lib/modules ",1)[1].split():
+            require((ROOT/"lib/modules"/(module+".ko")).is_file(),"missing required audio module "+module)
 print(f"Verified {len(seen)} property rules, six alias pairs, ueventd syntax, stock payload delta, BoringSSL and fstab.")
