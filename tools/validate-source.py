@@ -37,9 +37,15 @@ for n,line in enumerate(read(p).decode().splitlines(),1):
     if not tok: continue
     if tok[0].startswith("/sys/"): require(len(tok) in (5,6),f"sysfs syntax {n}")
     require(tok[0]!="*/",f"stray comment {n}")
+p="etc/selinux/vendor_file_contexts"
+# APEX device-mapper read-ahead must retain the platform label.
+old=b"/sys/devices/virtual/block/dm-[0-9]+/queue/read_ahead_kb u:object_r:sysfs_mmc_host:s0\n"
+expected=original(p)
+require(expected.count(old)==1,"unexpected stock dm read-ahead rule")
+require(read(p)==expected.replace(old,b"",1),"unreviewed vendor file context edits")
 removed={"etc/selinux/"+n for n in ("precompiled_sepolicy","precompiled_sepolicy.plat_sepolicy_and_mapping.sha256","precompiled_sepolicy.product_sepolicy_and_mapping.sha256","precompiled_sepolicy.system_ext_sepolicy_and_mapping.sha256")}
 for p in removed: require(not (ROOT/p).exists(),"stale policy cache "+p)
-allowed=removed|{"etc/selinux/vendor_sepolicy.cil","etc/selinux/vendor_property_contexts","ueventd.rc","etc/fstab.qcom","etc/init/hw/init.qcom.rc","etc/init/hw/init.target.rc","etc/init/wifi.rc"}
+allowed=removed|{"etc/selinux/vendor_file_contexts","etc/selinux/vendor_sepolicy.cil","etc/selinux/vendor_property_contexts","ueventd.rc","etc/fstab.qcom","etc/init/hw/init.qcom.rc","etc/init/hw/init.target.rc","etc/init/wifi.rc"}
 changed=set(git("diff","--name-only",BASE,"HEAD").decode().splitlines())
 require({p for p in changed if not p.startswith((".github/","tools/")) and p!="README.md"}==allowed,"unexpected vendor payload changes")
 for p in ("bin/boringssl_self_test32","bin/boringssl_self_test64","etc/init/boringssl_self_test.rc","build.prop"):
