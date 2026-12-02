@@ -10,6 +10,7 @@ service ril-daemon /vendor/bin/hw/rild
     group radio cache inet misc audio log oem_2901 system drmrpc vpn readproc wakelock
     capabilities BLOCK_SUSPEND NET_ADMIN NET_RAW SYS_ADMIN CHOWN SYS_TIME
     socket sap_uim_socket1 stream 660 bluetooth bluetooth
+    onrestart start emservicerild
 
 service ril-daemon1 /vendor/bin/hw/rild -c 2
     class main

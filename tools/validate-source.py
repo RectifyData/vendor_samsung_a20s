@@ -45,12 +45,27 @@ require(expected.count(old)==1,"unexpected stock dm read-ahead rule")
 require(read(p)==expected.replace(old,b"",1),"unreviewed vendor file context edits")
 removed={"etc/selinux/"+n for n in ("precompiled_sepolicy","precompiled_sepolicy.plat_sepolicy_and_mapping.sha256","precompiled_sepolicy.product_sepolicy_and_mapping.sha256","precompiled_sepolicy.system_ext_sepolicy_and_mapping.sha256")}
 for p in removed: require(not (ROOT/p).exists(),"stale policy cache "+p)
-allowed=removed|{"etc/selinux/vendor_file_contexts","etc/selinux/vendor_sepolicy.cil","etc/selinux/vendor_property_contexts","ueventd.rc","etc/fstab.qcom","etc/init/hw/init.qcom.rc","etc/init/hw/init.target.rc","etc/init/wifi.rc"}
+allowed=removed|{"build.prop","etc/init/emservice.rc","etc/init/init.vendor.rilchip.rc","etc/selinux/vendor_file_contexts","etc/selinux/vendor_sepolicy.cil","etc/selinux/vendor_property_contexts","ueventd.rc","etc/fstab.qcom","etc/init/hw/init.qcom.rc","etc/init/hw/init.target.rc","etc/init/wifi.rc"}
 changed=set(git("diff","--name-only",BASE,"HEAD").decode().splitlines())
 require({p for p in changed if not p.startswith((".github/","tools/")) and p!="README.md"}==allowed,"unexpected vendor payload changes")
-for p in ("bin/boringssl_self_test32","bin/boringssl_self_test64","etc/init/boringssl_self_test.rc","build.prop"):
+for p in ("bin/boringssl_self_test32","bin/boringssl_self_test64","etc/init/boringssl_self_test.rc"):
     require(read(p)==original(p),"stock file changed "+p)
     if p.startswith("bin/"): require((ROOT/p).stat().st_mode & 0o111,"missing executable bit "+p)
+p="build.prop"
+expected=original(p)
+for line in ["ro.config.media_sound=Media_preview_Touch_the_light.ogg\n","ro.config.ringtone_2=Atomic_Bell.ogg\n","ro.config.notification_sound_2=Signal.ogg\n","ro.config.pageboost.vramdisk.bootfile.enabled=true\n","ro.config.pageboost.io_prefetch.enabled=true\n","ro.config.pageboost.io_prefetch.level=3\n","ro.config.pageboost.active_launch.enabled=true\n","ro.config.pageboost.vramdisk.without_predict=true\n","vendor.hw.fm.init=0\n"]:
+    b=line.encode()
+    require(expected.count(b)==1,"unexpected stock legacy property: "+line)
+    expected=expected.replace(b,b"",1)
+require(read(p)==expected,"unreviewed build.prop changes")
+p="etc/init/emservice.rc"
+old=b"on property:init.svc.ril-daemon=restarting\n    start emservicerild\n\n"
+new=b""
+require(original(p).count(old)==1 and read(p)==original(p).replace(old,new,1),"unreviewed radio service edit")
+p="etc/init/init.vendor.rilchip.rc"
+old=b"    socket sap_uim_socket1 stream 660 bluetooth bluetooth\n"
+new=b"    socket sap_uim_socket1 stream 660 bluetooth bluetooth\n    onrestart start emservicerild\n"
+require(original(p).count(old)==1 and read(p)==original(p).replace(old,new,1),"unreviewed radio service edit")
 p="etc/fstab.qcom"
 old=original(p)
 require(old.count(b",fileencryption=ice,")==1,"unexpected stock encryption flag")
