@@ -28,7 +28,7 @@
 import /vendor/etc/init/hw/init.qcom.usb.rc
 import /vendor/etc/init/hw/init.target.rc
 import /vendor/etc/init/hw/init.qcom.factory.rc
-import /vendor/etc/init/hw/init.qcom.test.rc
+# Optional Qualcomm factory-test import omitted: no init.qcom.test.rc in this vendor.
 
 on early-init
     mount debugfs debugfs /sys/kernel/debug

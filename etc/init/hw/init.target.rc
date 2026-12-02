@@ -29,8 +29,9 @@
 
 import init.carrier.rc
 import /vendor/etc/init/hw/init.samsung.rc
-import /vendor/etc/init/hw/init.${ro.product.device}.rc
-import /vendor/etc/init/hw/init.${ro.product.name}.rc
+# GSI product identity is not the vendor hardware identity.
+# The stock init.a20s.rc only starts Samsung system-side sswap/pageboostd;
+# neither is supplied by this vendor. Leave these optional imports out of GSI bring-up.
 
 on early-init
     exec u:r:vendor_modprobe:s0 -- /vendor/bin/modprobe -a -d /vendor/lib/modules audio_apr audio_adsp_loader audio_q6_notifier audio_q6 audio_usf audio_native audio_pinctrl_wcd audio_swr audio_platform audio_swr_ctrl audio_hdmi audio_wcd9xxx audio_wcd_core audio_wsa881x_analog audio_wsa881x audio_AW87329 audio_mbhc audio_stub audio_digital_cdc audio_analog_cdc audio_wcd_cpe audio_cpe_lsm audio_wcd9335 audio_machine_sdm450 audio_machine_ext_sdm450

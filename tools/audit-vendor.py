@@ -4,6 +4,8 @@ import collections, json, pathlib, re, shlex, subprocess, sys, xml.etree.Element
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 PAYLOAD=("app","bin","etc","firmware","framework","lib","lib64","odm","overlay","rfs")
 def local(path):
+    if path.startswith("/system/vendor/"):
+        path=path[len("/system"):]
     if path.startswith("/vendor/"):
         return ROOT/path[len("/vendor/"):]
     if path.startswith("/odm/"):
@@ -47,6 +49,12 @@ for p in xml:
     except (ET.ParseError, OSError) as e: report["xml_parse_errors"].append({"path":str(p.relative_to(ROOT)),"error":str(e)})
 modules=sorted((ROOT/"lib/modules").glob("*.ko"))
 module_names={p.stem.replace("-","_") for p in modules}
+# Record embedded module ABI expectations without modifying or force-loading modules.
+magic=collections.defaultdict(list)
+for p in modules:
+    m=re.search(rb"vermagic=([^\\x00]+)\\x00",p.read_bytes())
+    magic[m.group(1).decode("ascii","replace") if m else "(missing vermagic)"].append(p.name)
+report["module_vermagic"]=[{"vermagic":k,"modules":v} for k,v in sorted(magic.items())]
 for line in (ROOT/"lib/modules/modules.alias").read_text().splitlines():
     t=line.split()
     if len(t)==3 and t[0]=="alias" and t[2].replace("-","_") not in module_names:

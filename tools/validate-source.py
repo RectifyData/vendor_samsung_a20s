@@ -63,7 +63,14 @@ require(not any(x.split("=")[0] in ("fileencryption","forceencrypt","forcefdeorf
 p="etc/init/hw/init.qcom.rc"
 old="    exec u:r:vendor_modprobe:s0 -- /vendor/bin/modprobe -a -d /vendor/lib/modules msm_11ad_proxy".encode()
 new="    # SM-A207M vendor contains no msm_11ad_proxy module or alias; omit stale optional WiGig load.".encode()
-require(original(p).count(old)==1 and read(p)==original(p).replace(old,new,1),"unexpected optional module init change")
+expected=original(p)
+require(expected.count(old)==1,"unexpected optional module init change")
+expected=expected.replace(old,new,1)
+old=b"import /vendor/etc/init/hw/init.qcom.test.rc\n"
+new=b"# Optional Qualcomm factory-test import omitted: no init.qcom.test.rc in this vendor.\n"
+require(expected.count(old)==1,"unexpected test import")
+require(not (ROOT/"etc/init/hw/init.qcom.test.rc").exists(),"optional test init now exists; review import")
+require(read(p)==expected.replace(old,new,1),"unexpected qcom init changes")
 require(not (ROOT/"lib/modules/msm_11ad_proxy.ko").exists(),"WiGig module now exists; review init")
 require(b"msm_11ad_proxy" not in read("lib/modules/modules.alias") and b"msm_11ad_proxy" not in read("lib/modules/modules.dep"),"WiGig module metadata changed")
 for line in read("lib/modules/modules.dep").decode().splitlines():
@@ -75,7 +82,10 @@ for command in ["    mkdir /firmware 0771 system system","    mkdir /system 0777
     line=(command+"\n").encode()
     require(expected.count(line)==1,"unexpected legacy root mkdir "+command)
     expected=expected.replace(line,b"",1)
-require(read(p)==expected,"unexpected target init changes")
+old=b"import /vendor/etc/init/hw/init.${ro.product.device}.rc\nimport /vendor/etc/init/hw/init.${ro.product.name}.rc\n"
+new=b"# GSI product identity is not the vendor hardware identity.\n# The stock init.a20s.rc only starts Samsung system-side sswap/pageboostd;\n# neither is supplied by this vendor. Leave these optional imports out of GSI bring-up.\n"
+require(expected.count(old)==1,"unexpected product imports")
+require(read(p)==expected.replace(old,new,1),"unexpected target init changes")
 for line in read(p).decode().splitlines():
     if "modprobe -a -d /vendor/lib/modules " in line and not line.lstrip().startswith("#"):
         for module in line.split("modprobe -a -d /vendor/lib/modules ",1)[1].split():
