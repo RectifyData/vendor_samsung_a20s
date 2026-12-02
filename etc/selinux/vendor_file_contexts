@@ -1139,7 +1139,6 @@
 /sys/devices/virtual/misc/msm_[a-z0-9]+(_[a-z0-9]+)?/wakeup([0-9])+(/.*)?                 u:object_r:sysfs_wakeup:s0
 /sys/devices/platform/soc/soc:(\.)?qcom,[^/]+/(subsys[0-9]/)?wakeup(/.*)?                 u:object_r:sysfs_wakeup:s0
 /sys/devices/virtual/kgsl/kgsl(/.*)?                                u:object_r:sysfs_kgsl:s0
-/sys/devices/virtual/block/dm-[0-9]+/queue/read_ahead_kb u:object_r:sysfs_mmc_host:s0
 /mnt/vendor/persist/hvdcp_opti(/.*)?                                u:object_r:persist_hvdcp_file:s0
 /sys/devices/system/sec_os_ctrl(/.*)?                  u:object_r:sysfs_ss_writable:s0
 /data/misc_de/0/checkEncryption(/.*)?            u:object_r:checkEncryption_file:s0
