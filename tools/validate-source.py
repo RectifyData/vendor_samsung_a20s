@@ -131,6 +131,6 @@ require(read("etc/init/android.hardware.gatekeeper@1.0-service-qti.rc") == gatek
         "unexpected Gatekeeper init rule")
 require(b"vendor.sys.listeners.registered   u:object_r:vendor_tee_listener_prop:s0" in read("etc/selinux/vendor_property_contexts"),
         "missing QSEE listener property context")
-require(b"(allow hal_gatekeeper_qti vendor_tee_listener_prop (file (read getattr map open)))" in read("etc/selinux/vendor_sepolicy.cil"),
-        "Gatekeeper cannot read the QSEE listener readiness property")
+require(b"(allow tee_30_0 vendor_tee_listener_prop (property_service (set)))" in read("etc/selinux/vendor_sepolicy.cil"),
+        "TEE cannot publish the QSEE listener readiness property")
 print(f"Verified {len(seen)} property rules, six alias pairs, ueventd syntax, stock payload delta, BoringSSL and fstab.")
