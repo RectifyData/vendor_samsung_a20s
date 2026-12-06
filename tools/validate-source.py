@@ -45,7 +45,7 @@ require(expected.count(old)==1,"unexpected stock dm read-ahead rule")
 require(read(p)==expected.replace(old,b"",1),"unreviewed vendor file context edits")
 removed={"etc/selinux/"+n for n in ("precompiled_sepolicy","precompiled_sepolicy.plat_sepolicy_and_mapping.sha256","precompiled_sepolicy.product_sepolicy_and_mapping.sha256","precompiled_sepolicy.system_ext_sepolicy_and_mapping.sha256")}
 for p in removed: require(not (ROOT/p).exists(),"stale policy cache "+p)
-allowed=removed|{"build.prop","etc/init/emservice.rc","etc/init/init.vendor.rilchip.rc","etc/selinux/vendor_file_contexts","etc/selinux/vendor_sepolicy.cil","etc/selinux/vendor_property_contexts","ueventd.rc","etc/fstab.qcom","etc/init/hw/init.qcom.rc","etc/init/hw/init.target.rc","etc/init/wifi.rc"}
+allowed=removed|{"build.prop","etc/init/emservice.rc","etc/init/init.vendor.rilchip.rc","etc/selinux/vendor_file_contexts","etc/selinux/vendor_sepolicy.cil","etc/selinux/vendor_property_contexts","ueventd.rc","etc/fstab.qcom","etc/init/hw/init.qcom.rc","etc/init/hw/init.target.rc","etc/init/wifi.rc","etc/init/android.hardware.gatekeeper@1.0-service-qti.rc"}
 changed=set(git("diff","--name-only",BASE,"HEAD").decode().splitlines())
 require({p for p in changed if not p.startswith((".github/","tools/")) and p!="README.md"}==allowed,"unexpected vendor payload changes")
 for p in ("bin/boringssl_self_test32","bin/boringssl_self_test64","etc/init/boringssl_self_test.rc"):
@@ -113,4 +113,24 @@ for command in ["    chown system wifi /vendor/etc/wifi/indoorchannel.info","   
     expected=expected.replace(line,b"",1)
 require(read(p)==expected,"unexpected Wi-Fi init changes")
 require(read("etc/wifi/indoorchannel.info")==original("etc/wifi/indoorchannel.info"),"Wi-Fi regulatory configuration altered")
+# Gatekeeper must be started after QSEE has registered its secure listeners.
+gatekeeper_rc = b"""# QSEECom publishes this property only after its secure listener services
+# have registered. Gatekeeper must start for every device with this HAL; do
+# not make its availability depend on the optional StrongBox-version property.
+on property:vendor.sys.listeners.registered=true
+    enable gatekeeper-1-0
+    start gatekeeper-1-0
+
+service gatekeeper-1-0 /vendor/bin/hw/android.hardware.gatekeeper@1.0-service-qti
+    class early_hal
+    user system
+    group system
+    disabled
+"""
+require(read("etc/init/android.hardware.gatekeeper@1.0-service-qti.rc") == gatekeeper_rc,
+        "unexpected Gatekeeper init rule")
+require(b"vendor.sys.listeners.registered   u:object_r:vendor_tee_listener_prop:s0" in read("etc/selinux/vendor_property_contexts"),
+        "missing QSEE listener property context")
+require(b"(allow hal_gatekeeper_qti vendor_tee_listener_prop (file (read getattr map open)))" in read("etc/selinux/vendor_sepolicy.cil"),
+        "Gatekeeper cannot read the QSEE listener readiness property")
 print(f"Verified {len(seen)} property rules, six alias pairs, ueventd syntax, stock payload delta, BoringSSL and fstab.")
