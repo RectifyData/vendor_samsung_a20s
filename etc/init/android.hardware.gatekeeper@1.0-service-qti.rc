@@ -1,4 +1,7 @@
-on property:vendor.keymaster.strongbox.version=*
+# QSEECom publishes this property only after its secure listener services
+# have registered. Gatekeeper must start for every device with this HAL; do
+# not make its availability depend on the optional StrongBox-version property.
+on property:vendor.sys.listeners.registered=true
     enable gatekeeper-1-0
     start gatekeeper-1-0
 
@@ -6,3 +9,4 @@ service gatekeeper-1-0 /vendor/bin/hw/android.hardware.gatekeeper@1.0-service-qt
     class early_hal
     user system
     group system
+    disabled
