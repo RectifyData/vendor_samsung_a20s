@@ -44,4 +44,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "vendor-ext4-preview-${GITHUB_SHA:0:12}" --target "$GITHUB_SHA" --prerelease --title "SM-A207M reconstructed ext4 vendor (experimental)" --notes "960 MiB raw ext4, reconstructed from vendor dump. SELinux contexts and vendor fs_config overrides applied; other ownership/modes inferred from Android 11 defaults and Git. All files verified by read-only mount. Includes the APEX device-mapper read-ahead context fix, six target-specific SELinux alias corrections, Bluetooth exact-match context, ueventd syntax fixes, missing firmware mountpoints, stale WiGig module request removal, and obsolete read-only root mkdir removal. Applies stock Wi-Fi configuration ownership and mode at image construction. Includes a complete static vendor audit report. Disables vendor userdata FBE request for unencrypted bring-up testing; existing encrypted data is not converted. Not stock-metadata-identical, not AVB signed, not boot tested. Do not flash as a proven stable image." artifacts/vendor.img artifacts/vendor.img.sha256 artifacts/vendor.img.json artifacts/SHA256SUMS artifacts/vendor-audit.json
+          release_tag="vendor-ext4-preview-${GITHUB_SHA:0:12}"
+          assets=(artifacts/vendor.img artifacts/vendor.img.sha256 artifacts/vendor.img.json artifacts/SHA256SUMS artifacts/vendor-audit.json)
+          if gh release view "$release_tag" >/dev/null 2>&1; then
+            # Re-runs for the same commit update the existing prerelease instead
+            # of failing because the commit-derived tag already exists.
+            gh release upload "$release_tag" "${assets[@]}" --clobber
+          else
+            gh release create "$release_tag" --target "$GITHUB_SHA" --prerelease --title "SM-A207M reconstructed ext4 vendor (experimental)" --notes "960 MiB raw ext4, reconstructed from vendor dump. SELinux contexts and vendor fs_config overrides applied; other ownership/modes inferred from Android 11 defaults and Git. All files verified by read-only mount. Includes the APEX device-mapper read-ahead context fix, six target-specific SELinux alias corrections, Bluetooth exact-match context, ueventd syntax fixes, missing firmware mountpoints, stale WiGig module request removal, and obsolete read-only root mkdir removal. Applies stock Wi-Fi configuration ownership and mode at image construction. Includes a complete static vendor audit report. Disables vendor userdata FBE request for unencrypted bring-up testing; existing encrypted data is not converted. Not stock-metadata-identical, not AVB signed, not boot tested." "${assets[@]}"
+          fi
