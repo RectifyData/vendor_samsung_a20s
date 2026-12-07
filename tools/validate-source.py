@@ -45,8 +45,8 @@ require(expected.count(old)==1,"unexpected stock dm read-ahead rule")
 require(read(p)==expected.replace(old,b"",1),"unreviewed vendor file context edits")
 removed={"etc/selinux/"+n for n in ("precompiled_sepolicy","precompiled_sepolicy.plat_sepolicy_and_mapping.sha256","precompiled_sepolicy.product_sepolicy_and_mapping.sha256","precompiled_sepolicy.system_ext_sepolicy_and_mapping.sha256")}
 for p in removed: require(not (ROOT/p).exists(),"stale policy cache "+p)
-allowed=removed|{"build.prop","etc/init/emservice.rc","etc/init/init.vendor.rilchip.rc","etc/selinux/vendor_file_contexts","etc/selinux/vendor_sepolicy.cil","etc/selinux/vendor_property_contexts","ueventd.rc","etc/fstab.qcom","etc/init/hw/init.qcom.rc","etc/init/hw/init.target.rc","etc/init/wifi.rc","etc/init/android.hardware.gatekeeper@1.0-service-qti.rc"}
-changed=set(git("diff","--name-only",BASE,"HEAD").decode().splitlines())
+allowed=removed|{"build.prop","etc/init/emservice.rc","etc/init/init.vendor.rilchip.rc","etc/selinux/vendor_file_contexts","etc/selinux/vendor_sepolicy.cil","etc/selinux/vendor_property_contexts","ueventd.rc","etc/fstab.qcom","etc/init/hw/init.qcom.rc","etc/init/hw/init.target.rc","etc/init/wifi.rc","etc/init/android.hardware.gatekeeper@1.0-service-qti.rc","lib/modules/wlan.ko"}
+changed=set(git("diff","--name-only",BASE).decode().splitlines())
 require({p for p in changed if not p.startswith((".github/","tools/")) and p!="README.md"}==allowed,"unexpected vendor payload changes")
 for p in ("bin/boringssl_self_test32","bin/boringssl_self_test64","etc/init/boringssl_self_test.rc"):
     require(read(p)==original(p),"stock file changed "+p)
@@ -57,6 +57,8 @@ for line in ["ro.config.media_sound=Media_preview_Touch_the_light.ogg\n","ro.con
     b=line.encode()
     require(expected.count(b)==1,"unexpected stock legacy property: "+line)
     expected=expected.replace(b,b"",1)
+expected=expected.replace(b"persist.vendor.radio.enableadvancedscan=false\n",
+                          b"persist.vendor.radio.enableadvancedscan=false\nvendor.display.lcd_density=280\n",1)
 require(read(p)==expected,"unreviewed build.prop changes")
 p="etc/init/emservice.rc"
 old=b"on property:init.svc.ril-daemon=restarting\n    start emservicerild\n\n"
@@ -81,11 +83,24 @@ new="    # SM-A207M vendor contains no msm_11ad_proxy module or alias; omit stal
 expected=original(p)
 require(expected.count(old)==1,"unexpected optional module init change")
 expected=expected.replace(old,new,1)
+old=b"    insmod /system/lib/modules/pronto/pronto_wlan.ko con_mode=5\n"
+new=b"    insmod /vendor/lib/modules/pronto_wlan.ko con_mode=5\n"
+require(expected.count(old)==1,"unexpected Wi-Fi module load path")
+expected=expected.replace(old,new,1)
 old=b"import /vendor/etc/init/hw/init.qcom.test.rc\n"
 new=b"# Optional Qualcomm factory-test import omitted: no init.qcom.test.rc in this vendor.\n"
 require(expected.count(old)==1,"unexpected test import")
 require(not (ROOT/"etc/init/hw/init.qcom.test.rc").exists(),"optional test init now exists; review import")
-require(read(p)==expected.replace(old,new,1),"unexpected qcom init changes")
+expected=expected.replace(old,new,1)
+old=b"    interface android.hardware.wifi.supplicant@1.3::ISupplicant default\n"
+require(read(p).count(old)==1,"unexpected supplicant 1.3 service registration")
+anchor=b"    interface android.hardware.wifi.supplicant@1.1::ISupplicant default\n"
+require(expected.count(anchor)==1,"missing supplicant 1.1 service registration")
+expected=expected.replace(anchor,anchor+old,1)
+require(read(p)==expected,"unexpected qcom init changes")
+require((ROOT/"lib/modules/wlan.ko").is_symlink() and
+        (ROOT/"lib/modules/wlan.ko").readlink()==pathlib.Path("/vendor/lib/modules/pronto_wlan.ko"),
+        "Wi-Fi module link must resolve to the vendor module")
 require(not (ROOT/"lib/modules/msm_11ad_proxy.ko").exists(),"WiGig module now exists; review init")
 require(b"msm_11ad_proxy" not in read("lib/modules/modules.alias") and b"msm_11ad_proxy" not in read("lib/modules/modules.dep"),"WiGig module metadata changed")
 for line in read("lib/modules/modules.dep").decode().splitlines():
