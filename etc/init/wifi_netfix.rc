@@ -1,0 +1,21 @@
+# Normal Wi-Fi startup for the GSI vendor image.
+# This file is parsed from /vendor/etc/init and intentionally overrides the
+# legacy /system/vendor service paths from init.qcom.rc/init.target.rc.
+
+on early-init
+    setprop persist.vendor.cnss-daemon.kmsg_logging 0
+    exec u:r:vendor_modprobe:s0 -- /vendor/bin/modprobe -a -d /vendor/lib/modules pronto_wlan
+
+service wcnss-service /vendor/bin/wcnss_service
+    class main
+    user system
+    group system wifi radio
+    oneshot
+    override
+
+service cnss-daemon /vendor/bin/cnss-daemon -n -l
+    class late_start
+    user system
+    group system inet net_admin wifi
+    capabilities NET_ADMIN
+    override
