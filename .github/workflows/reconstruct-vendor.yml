@@ -6,6 +6,11 @@ on:
     paths: ['etc/**', 'ueventd.rc', 'bin/**', 'tools/**', '.github/workflows/reconstruct-vendor.yml']
 permissions:
   contents: write
+
+concurrency:
+  group: vendor-reconstruct-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   reconstruct:
     runs-on: ubuntu-24.04
