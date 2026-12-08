@@ -52,10 +52,6 @@ jobs:
           install -m 0644 "$module" lib/modules/pronto_wlan.ko
           test -L lib/modules/wlan.ko
           test "$(readlink lib/modules/wlan.ko)" = "/vendor/lib/modules/pronto_wlan.ko"
-          install -m 0644 "$RUNNER_TEMP/a20s-pronto/kernel-release.txt" artifacts-pronto-kernel-release.txt
-          install -m 0644 "$RUNNER_TEMP/a20s-pronto/module-layout-crc.txt" artifacts-pronto-module-layout-crc.txt
-          modinfo lib/modules/pronto_wlan.ko > artifacts-pronto-module-info.txt
-          sha256sum lib/modules/pronto_wlan.ko > artifacts-pronto-module-sha256.txt
       - name: Audit clean vendor source
         run: |
           python3 tools/validate-source.py
