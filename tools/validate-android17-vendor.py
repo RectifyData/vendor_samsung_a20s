@@ -105,6 +105,11 @@ def main():
             "Pronto WLAN module is requested after vendor mounts and before main services")
     require(wifi_rc.index(load_line) < wifi_rc.index("service wcnss-service"),
             "Pronto module load action precedes the WCNSS service definition")
+    for node in ("/sys/module/wlan", "/dev/wcnss_wlan", "/dev/wcnss_ctrl"):
+        wait_line = f"wait {node} 5"
+        require(wait_line in wifi_rc and wifi_rc.index(wait_line) > wifi_rc.index(load_line)
+                and wifi_rc.index(wait_line) < wifi_rc.index("service wcnss-service"),
+                "Wi-Fi startup waits for " + node + " after module insertion")
 
     # WLAN calibration/NV files are packaged in /vendor/firmware, not only in
     # the separate APNHLOS firmware mount. ueventd must search both locations.
@@ -113,6 +118,11 @@ def main():
     require(len(firmware_search) == 1
             and "/vendor/firmware/" in firmware_search[0].split(),
             "ueventd searches the packaged /vendor/firmware directory")
+    require(re.search(r"(?m)^/sys/class/leds/lcd-backlight\\s+brightness\\s+0664\\s+system\\s+system$", ueventd),
+            "ueventd grants the Android lights HAL write access to LCD brightness")
+    for node in ("/dev/wcnss_wlan", "/dev/wcnss_ctrl"):
+        require(re.search(rf"(?m)^{re.escape(node)}\\s+0660\\s+system\\s+system$", ueventd),
+                node + " is available to the WCNSS system service")
     for path in (
         "firmware/wlan/prima/WCNSS_cfg.dat",
         "firmware/wlan/prima/WCNSS_qcom_cfg.ini",
@@ -139,6 +149,15 @@ def main():
             and "service cnss-daemon /vendor/bin/cnss-daemon -n -l" in wifi_rc
             and wifi_rc.count("    override") == 2,
             "WCNSS and CNSS services use existing vendor binaries and explicit overrides")
+    wifi_hal_rc = read("etc/init/android.hardware.wifi@1.0-service.rc")
+    require((ROOT / "bin/hw/android.hardware.wifi@1.0-service").is_file()
+            and "interface android.hardware.wifi@1.0::IWifi default" in wifi_hal_rc
+            and "interface android.hardware.wifi@1.4::IWifi default" in wifi_hal_rc,
+            "legacy Wi-Fi HAL executable and HIDL service interfaces are present")
+    file_contexts_for_wifi = read("etc/selinux/vendor_file_contexts")
+    require(all(node + " " in file_contexts_for_wifi and "u:object_r:wcnss_device:s0" in file_contexts_for_wifi
+                for node in ("/dev/wcnss_wlan", "/dev/wcnss_ctrl")),
+            "WCNSS character devices retain their dedicated SELinux label")
 
     cil = read("etc/selinux/vendor_sepolicy.cil")
     required_policy = (
