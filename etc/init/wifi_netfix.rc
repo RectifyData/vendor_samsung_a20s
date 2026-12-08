@@ -7,6 +7,10 @@
 on early-boot
     setprop persist.vendor.cnss-daemon.kmsg_logging 0
     exec u:r:vendor_modprobe:s0 -- /vendor/bin/modprobe -a -d /vendor/lib/modules pronto_wlan
+    # Do not start WCNSS/CNSS until the module and its cdev nodes exist.
+    wait /sys/module/wlan 5
+    wait /dev/wcnss_wlan 5
+    wait /dev/wcnss_ctrl 5
 
 service wcnss-service /vendor/bin/wcnss_service
     class main
