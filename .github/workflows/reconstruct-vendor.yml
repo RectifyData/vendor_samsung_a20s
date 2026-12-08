@@ -8,7 +8,7 @@ on:
         type: string
   push:
     branches: [main, fix/pronto-wlan-module-abi]
-    paths: ['etc/**', 'ueventd.rc', 'bin/**', 'tools/**', '.github/workflows/reconstruct-vendor.yml']
+    paths: ['etc/**', 'ueventd.rc', 'bin/**', 'tools/reconstruct-vendor.py', 'tools/audit-vendor.py']
 permissions:
   contents: write
 
