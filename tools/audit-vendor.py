@@ -55,7 +55,7 @@ for p in modules:
     if p.is_symlink():
         magic["(symlink: "+str(p.readlink())+")"].append(p.name)
         continue
-    m=re.search(rb"vermagic=([^\\x00]+)\\x00",p.read_bytes())
+    m=re.search(rb"vermagic=([^\x00]+)\x00",p.read_bytes())
     magic[m.group(1).decode("ascii","replace") if m else "(missing vermagic)"].append(p.name)
 report["module_vermagic"]=[{"vermagic":k,"modules":v} for k,v in sorted(magic.items())]
 for line in (ROOT/"lib/modules/modules.alias").read_text().splitlines():
