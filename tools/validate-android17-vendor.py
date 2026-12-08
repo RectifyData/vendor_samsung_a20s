@@ -109,7 +109,7 @@ def main():
     # WLAN calibration/NV files are packaged in /vendor/firmware, not only in
     # the separate APNHLOS firmware mount. ueventd must search both locations.
     ueventd = read("ueventd.rc")
-    firmware_search = re.findall(r"(?m)^firmware_directories\\s+(.+?)\\s*$", ueventd)
+    firmware_search = re.findall(r"(?m)^firmware_directories\s+(.+?)\s*$", ueventd)
     require(len(firmware_search) == 1
             and "/vendor/firmware/" in firmware_search[0].split(),
             "ueventd searches the packaged /vendor/firmware directory")
