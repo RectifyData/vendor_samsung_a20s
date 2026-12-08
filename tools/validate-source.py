@@ -52,9 +52,13 @@ require(expected.count(old)==1,"unexpected stock dm read-ahead rule")
 require(read(p)==expected.replace(old,b"",1),"unreviewed vendor file context edits")
 removed={"etc/selinux/"+n for n in ("precompiled_sepolicy","precompiled_sepolicy.plat_sepolicy_and_mapping.sha256","precompiled_sepolicy.product_sepolicy_and_mapping.sha256","precompiled_sepolicy.system_ext_sepolicy_and_mapping.sha256")}
 for p in removed: require(not (ROOT/p).exists(),"stale policy cache "+p)
-allowed=removed|{"build.prop","etc/init/emservice.rc","etc/init/init.vendor.rilchip.rc","etc/selinux/vendor_file_contexts","etc/selinux/vendor_sepolicy.cil","etc/selinux/vendor_property_contexts","ueventd.rc","etc/fstab.qcom","etc/init/hw/init.qcom.rc","etc/init/hw/init.target.rc","etc/init/wifi.rc","etc/init/wifi_netfix.rc","etc/init/android.hardware.gatekeeper@1.0-service-qti.rc","lib/modules/wlan.ko"}
+allowed=removed|{"build.prop","etc/init/emservice.rc","etc/init/init.vendor.rilchip.rc","etc/selinux/vendor_file_contexts","etc/selinux/vendor_sepolicy.cil","etc/selinux/vendor_property_contexts","ueventd.rc","etc/fstab.qcom","etc/init/hw/init.qcom.rc","etc/init/hw/init.target.rc","etc/init/wifi.rc","etc/init/wifi_netfix.rc","etc/init/android.hardware.gatekeeper@1.0-service-qti.rc","lib/modules/wlan.ko","lib/modules/pronto_wlan.ko"}
 changed=set(git("diff","--name-only",BASE).decode().splitlines())
-require({p for p in changed if not p.startswith((".github/","tools/")) and p!="README.md"}==allowed,"unexpected vendor payload changes")
+changed_payload={p for p in changed if not p.startswith((".github/","tools/")) and p!="README.md"}
+# A manual kernel-release import replaces this binary at workflow runtime; a
+# normal source push intentionally keeps the donor blob untouched.
+optional={"lib/modules/pronto_wlan.ko"}
+require(changed_payload==allowed or changed_payload==allowed-optional,"unexpected vendor payload changes")
 for p in ("bin/boringssl_self_test32","bin/boringssl_self_test64","etc/init/boringssl_self_test.rc"):
     require(read(p)==original(p),"stock file changed "+p)
     if p.startswith("bin/"): require((ROOT/p).stat().st_mode & 0o111,"missing executable bit "+p)
