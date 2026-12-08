@@ -4,7 +4,7 @@ on:
     inputs:
       kernel_release_tag:
         description: Exact RectifyData/TestKernel release tag containing the ABI-checked A20s Pronto module
-        required: true
+        required: false
         type: string
   push:
     branches: [main, fix/pronto-wlan-module-abi]
@@ -27,7 +27,7 @@ jobs:
       - name: Install image tools
         run: sudo apt-get update -qq && sudo apt-get install -y e2fsprogs util-linux libselinux1 kmod
       - name: Install kernel-matched Pronto WLAN module
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' && inputs.kernel_release_tag != ''
         env:
           GH_TOKEN: ${{ github.token }}
           PRONTO_RELEASE_TAG: ${{ inputs.kernel_release_tag }}
