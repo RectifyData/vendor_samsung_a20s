@@ -1,6 +1,11 @@
 name: Reconstruct A20s raw ext4 vendor
 on:
   workflow_dispatch:
+    inputs:
+      kernel_release_tag:
+        description: Exact RectifyData/TestKernel release tag containing the ABI-checked A20s Pronto module
+        required: true
+        type: string
   push:
     branches: [main]
     paths: ['etc/**', 'ueventd.rc', 'bin/**', 'tools/**', '.github/workflows/reconstruct-vendor.yml']
@@ -20,7 +25,37 @@ jobs:
         with:
           fetch-depth: 0
       - name: Install image tools
-        run: sudo apt-get update -qq && sudo apt-get install -y e2fsprogs util-linux libselinux1
+        run: sudo apt-get update -qq && sudo apt-get install -y e2fsprogs util-linux libselinux1 kmod
+      - name: Install kernel-matched Pronto WLAN module
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PRONTO_RELEASE_TAG: ${{ inputs.kernel_release_tag }}
+        run: |
+          set -euo pipefail
+          test -n "$PRONTO_RELEASE_TAG"
+          mkdir -p "$RUNNER_TEMP/a20s-pronto"
+          gh release download "$PRONTO_RELEASE_TAG" --repo RectifyData/TestKernel \
+            --pattern pronto_wlan.ko \
+            --pattern kernel-release.txt \
+            --pattern module-layout-crc.txt \
+            --dir "$RUNNER_TEMP/a20s-pronto"
+          module="$RUNNER_TEMP/a20s-pronto/pronto_wlan.ko"
+          release="$(cat "$RUNNER_TEMP/a20s-pronto/kernel-release.txt")"
+          expected_release="$(modinfo -F vermagic "$module" | awk '{print $1}')"
+          test "$release" = "4.9.227-perf-22853213"
+          test "$expected_release" = "$release"
+          module_crc="$(modprobe --dump-modversions "$module" | awk '$2 == "module_layout" {print $1; exit}')"
+          manifest_crc="$(awk '$2 == "module_layout" {print $1; exit}' "$RUNNER_TEMP/a20s-pronto/module-layout-crc.txt")"
+          test -n "$module_crc" && test "$module_crc" = "$manifest_crc"
+          test "$(modinfo -F name "$module")" = "wlan"
+          install -m 0644 "$module" lib/modules/pronto_wlan.ko
+          test -L lib/modules/wlan.ko
+          test "$(readlink lib/modules/wlan.ko)" = "/vendor/lib/modules/pronto_wlan.ko"
+          install -m 0644 "$RUNNER_TEMP/a20s-pronto/kernel-release.txt" artifacts-pronto-kernel-release.txt
+          install -m 0644 "$RUNNER_TEMP/a20s-pronto/module-layout-crc.txt" artifacts-pronto-module-layout-crc.txt
+          modinfo lib/modules/pronto_wlan.ko > artifacts-pronto-module-info.txt
+          sha256sum lib/modules/pronto_wlan.ko > artifacts-pronto-module-sha256.txt
       - name: Audit clean vendor source
         run: |
           python3 tools/validate-source.py
