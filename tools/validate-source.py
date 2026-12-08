@@ -128,6 +128,26 @@ for command in ["    chown system wifi /vendor/etc/wifi/indoorchannel.info","   
     expected=expected.replace(line,b"",1)
 require(read(p)==expected,"unexpected Wi-Fi init changes")
 require(read("etc/wifi/indoorchannel.info")==original("etc/wifi/indoorchannel.info"),"Wi-Fi regulatory configuration altered")
+
+# The WLAN module and its daemons must be present before their init services run.
+wifi_init = read("etc/init/wifi_netfix.rc").decode()
+wifi_module = "exec u:r:vendor_modprobe:s0 -- /vendor/bin/modprobe -a -d /vendor/lib/modules pronto_wlan"
+require("on boot\n" in wifi_init and "on early-init\n" not in wifi_init,
+        "Pronto must load after vendor filesystem setup, before class main")
+require(wifi_module in wifi_init and wifi_init.index(wifi_module) < wifi_init.index("service wcnss-service"),
+        "Wi-Fi module load must precede the WCNSS service definition")
+require((ROOT/"lib/modules/pronto_wlan.ko").is_file(),
+        "missing vendor Pronto WLAN module")
+require(b"pronto_wlan.ko" in read("lib/modules/modules.load") and
+        b"/vendor/lib/modules/pronto_wlan.ko:" in read("lib/modules/modules.dep"),
+        "Pronto module metadata must match the vendor module path")
+require((ROOT/"bin/wcnss_service").is_file() and (ROOT/"bin/cnss-daemon").is_file(),
+        "missing A20s WCNSS/CNSS daemon binary")
+require("service wcnss-service /vendor/bin/wcnss_service" in wifi_init and
+        "service cnss-daemon /vendor/bin/cnss-daemon -n -l" in wifi_init and
+        wifi_init.count("    override") == 2,
+        "Wi-Fi services must use real vendor paths and override stale stock definitions")
+
 # Gatekeeper must be started after QSEE has registered its secure listeners.
 gatekeeper_rc = b"""# QSEECom publishes this property only after its secure listener services
 # have registered. Gatekeeper must start for every device with this HAL; do
