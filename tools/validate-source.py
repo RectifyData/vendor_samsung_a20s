@@ -34,6 +34,8 @@ expected=original(p).replace(b"/sys/kernel/qvr_external_sensor/fd  0660  system 
 firmware_line=b"firmware_directories /vendor/firmware_mnt/image/  /vendor/firmware-modem/image/"
 require(expected.count(firmware_line)==1,"unexpected stock firmware search paths")
 expected=expected.replace(firmware_line,b"firmware_directories /vendor/firmware/ /vendor/firmware_mnt/image/ /vendor/firmware-modem/image/",1)
+expected=expected.replace(b"# LED class devices\\n", b"# LED class devices\\n# Android lights HAL controls panel brightness as system:system.\\n/sys/class/leds/lcd-backlight brightness 0664 system system\\n", 1)
+require(b"/sys/class/leds/lcd-backlight brightness 0664 system system" in expected, "missing LCD backlight ownership rule")
 require(read(p)==expected,"unexpected ueventd edits")
 require(b"firmware_directories /vendor/firmware/" in read(p),
         "ueventd must search the packaged WLAN firmware directory")
@@ -141,6 +143,11 @@ require("on early-boot\n" in wifi_init and "on boot\n" not in wifi_init,
         "Pronto must load after vendor mounts and before class main starts")
 require(wifi_module in wifi_init and wifi_init.index(wifi_module) < wifi_init.index("service wcnss-service"),
         "Wi-Fi module load must precede the WCNSS service definition")
+for node in ("/sys/module/wlan", "/dev/wcnss_wlan", "/dev/wcnss_ctrl"):
+    wait_line = f"wait {node} 5"
+    require(wait_line in wifi_init and wifi_init.index(wait_line) > wifi_init.index(wifi_module)
+            and wifi_init.index(wait_line) < wifi_init.index("service wcnss-service"),
+            "Wi-Fi init must wait for " + node + " after module insertion")
 require((ROOT/"lib/modules/pronto_wlan.ko").is_file(),
         "missing vendor Pronto WLAN module")
 for firmware in ("WCNSS_cfg.dat", "WCNSS_qcom_cfg.ini",
