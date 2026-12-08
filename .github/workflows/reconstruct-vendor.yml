@@ -8,7 +8,7 @@ on:
         type: string
   push:
     branches: [main, fix/pronto-wlan-module-abi]
-    paths: ['etc/**', 'ueventd.rc', 'bin/**', 'tools/reconstruct-vendor.py', 'tools/audit-vendor.py']
+    paths: ['etc/**', 'ueventd.rc', 'bin/**', 'tools/reconstruct-vendor.py', 'tools/audit-vendor.py', 'tools/pronto-release-tag.txt']
 permissions:
   contents: write
 
@@ -27,13 +27,20 @@ jobs:
       - name: Install image tools
         run: sudo apt-get update -qq && sudo apt-get install -y e2fsprogs util-linux libselinux1 kmod
       - name: Install kernel-matched Pronto WLAN module
-        if: github.event_name == 'workflow_dispatch' && inputs.kernel_release_tag != ''
+        if: github.event_name == 'workflow_dispatch' || github.event_name == 'push'
         env:
           GH_TOKEN: ${{ github.token }}
-          PRONTO_RELEASE_TAG: ${{ inputs.kernel_release_tag }}
+          PRONTO_RELEASE_TAG_INPUT: ${{ github.event.inputs.kernel_release_tag || '' }}
         run: |
           set -euo pipefail
-          test -n "$PRONTO_RELEASE_TAG"
+          PRONTO_RELEASE_TAG="$PRONTO_RELEASE_TAG_INPUT"
+          if [[ -z "$PRONTO_RELEASE_TAG" && -s tools/pronto-release-tag.txt ]]; then
+            PRONTO_RELEASE_TAG="$(tr -d '[:space:]' < tools/pronto-release-tag.txt)"
+          fi
+          if [[ -z "$PRONTO_RELEASE_TAG" ]]; then
+            echo "No Pronto release tag selected; retaining the existing vendor module."
+            exit 0
+          fi
           mkdir -p "$RUNNER_TEMP/a20s-pronto"
           gh release download "$PRONTO_RELEASE_TAG" --repo RectifyData/TestKernel \
             --pattern pronto_wlan.ko \
