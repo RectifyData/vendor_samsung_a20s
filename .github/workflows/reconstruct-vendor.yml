@@ -29,7 +29,6 @@ jobs:
       - name: Install kernel-matched Pronto WLAN module
         if: github.event_name == 'workflow_dispatch' || github.event_name == 'push'
         env:
-          GH_TOKEN: ${{ github.token }}
           PRONTO_RELEASE_TAG_INPUT: ${{ github.event.inputs.kernel_release_tag || '' }}
         run: |
           set -euo pipefail
@@ -41,12 +40,23 @@ jobs:
             echo "No Pronto release tag selected; retaining the existing vendor module."
             exit 0
           fi
+          [[ "$PRONTO_RELEASE_TAG" =~ ^[A-Za-z0-9._-]+$ ]] || {
+            echo "Invalid kernel release tag: $PRONTO_RELEASE_TAG" >&2
+            exit 1
+          }
           mkdir -p "$RUNNER_TEMP/a20s-pronto"
-          gh release download "$PRONTO_RELEASE_TAG" --repo RectifyData/TestKernel \
-            --pattern pronto_wlan.ko \
-            --pattern kernel-release.txt \
-            --pattern module-layout-crc.txt \
-            --dir "$RUNNER_TEMP/a20s-pronto"
+          release_url="https://github.com/RectifyData/TestKernel/releases/download/$PRONTO_RELEASE_TAG"
+          for asset in pronto_wlan.ko kernel-release.txt module-layout-crc.txt SHA256SUMS; do
+            curl --fail --location --silent --show-error --retry 3 \
+              "$release_url/$asset" --output "$RUNNER_TEMP/a20s-pronto/$asset"
+          done
+          for asset in pronto_wlan.ko kernel-release.txt module-layout-crc.txt; do
+            grep -Eq "^[[:xdigit:]]{64}  ${asset}$" "$RUNNER_TEMP/a20s-pronto/SHA256SUMS" || {
+              echo "Missing SHA-256 entry for $asset in kernel release" >&2
+              exit 1
+            }
+          done
+          (cd "$RUNNER_TEMP/a20s-pronto" && sha256sum --ignore-missing -c SHA256SUMS)
           module="$RUNNER_TEMP/a20s-pronto/pronto_wlan.ko"
           release="$(cat "$RUNNER_TEMP/a20s-pronto/kernel-release.txt")"
           expected_release="$(modinfo -F vermagic "$module" | awk '{print $1}')"
