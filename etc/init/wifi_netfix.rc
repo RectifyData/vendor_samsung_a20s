@@ -4,7 +4,7 @@
 
 # Load the A20s Pronto module after filesystem setup and before main-class
 # vendor services can start. The WCNSS platform/cdev driver is built-in.
-on boot
+on early-boot
     setprop persist.vendor.cnss-daemon.kmsg_logging 0
     exec u:r:vendor_modprobe:s0 -- /vendor/bin/modprobe -a -d /vendor/lib/modules pronto_wlan
 
