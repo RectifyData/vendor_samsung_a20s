@@ -101,10 +101,30 @@ def main():
         "exec u:r:vendor_modprobe:s0 -- "
         "/vendor/bin/modprobe -a -d /vendor/lib/modules pronto_wlan"
     )
-    require("on boot\n" in wifi_rc and load_line in wifi_rc,
-            "Pronto WLAN module is requested from the post-mount boot trigger")
+    require("on early-boot\n" in wifi_rc and load_line in wifi_rc,
+            "Pronto WLAN module is requested after vendor mounts and before main services")
     require(wifi_rc.index(load_line) < wifi_rc.index("service wcnss-service"),
             "Pronto module load action precedes the WCNSS service definition")
+
+    # WLAN calibration/NV files are packaged in /vendor/firmware, not only in
+    # the separate APNHLOS firmware mount. ueventd must search both locations.
+    ueventd = read("ueventd.rc")
+    firmware_search = re.findall(r"(?m)^firmware_directories\\s+(.+?)\\s*$", ueventd)
+    require(len(firmware_search) == 1
+            and "/vendor/firmware/" in firmware_search[0].split(),
+            "ueventd searches the packaged /vendor/firmware directory")
+    for path in (
+        "firmware/wlan/prima/WCNSS_cfg.dat",
+        "firmware/wlan/prima/WCNSS_qcom_cfg.ini",
+        "firmware/wlan/prima/WCNSS_qcom_wlan_nv.bin",
+        "firmware/wlan/prima/WCNSS_wlan_dictionary.dat",
+    ):
+        require((ROOT / path).is_file(), f"{path} is present")
+
+    wlan_alias = ROOT / "lib/modules/wlan.ko"
+    require(wlan_alias.is_symlink()
+            and wlan_alias.readlink().as_posix() == "/vendor/lib/modules/pronto_wlan.ko",
+            "legacy wlan.ko alias resolves to the single packaged Pronto module")
 
     modules = read("lib/modules/pronto_wlan.ko", binary=True)
     require(EXPECTED_KERNEL_VERMAGIC in modules,
