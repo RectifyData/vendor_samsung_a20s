@@ -58,14 +58,26 @@ jobs:
           done
           (cd "$RUNNER_TEMP/a20s-pronto" && sha256sum --ignore-missing -c SHA256SUMS)
           module="$RUNNER_TEMP/a20s-pronto/pronto_wlan.ko"
-          release="$(cat "$RUNNER_TEMP/a20s-pronto/kernel-release.txt")"
+          release="$(tr -d '[:space:]' < "$RUNNER_TEMP/a20s-pronto/kernel-release.txt")"
           expected_release="$(modinfo -F vermagic "$module" | awk '{print $1}')"
-          test "$release" = "4.9.227-perf-22853213"
-          test "$expected_release" = "$release"
+          module_name="$(modinfo -F name "$module")"
           module_crc="$(modprobe --dump-modversions "$module" | awk '$2 == "module_layout" {print $1; exit}')"
           manifest_crc="$(awk '$2 == "module_layout" {print $1; exit}' "$RUNNER_TEMP/a20s-pronto/module-layout-crc.txt")"
-          test -n "$module_crc" && test "$module_crc" = "$manifest_crc"
-          test "$(modinfo -F name "$module")" = "wlan"
+          echo "Pronto release: '$release'"
+          echo "Module vermagic release: '$expected_release'"
+          echo "Module name metadata: '${module_name:-not embedded}'"
+          echo "Module module_layout CRC: '$module_crc'"
+          echo "Kernel manifest module_layout CRC: '$manifest_crc'"
+          test "$release" = "4.9.227-perf-22853213" || { echo "Wrong kernel release in module manifest" >&2; exit 1; }
+          test "$expected_release" = "$release" || { echo "Pronto vermagic doesn't match kernel release" >&2; exit 1; }
+          test -n "$module_crc" && test "$module_crc" = "$manifest_crc" || { echo "Pronto module_layout CRC doesn't match kernel manifest" >&2; exit 1; }
+          # Some kmod builds omit the optional 'name' metadata field. The
+          # module's Kbuild target is wlan.ko; accept absent metadata but reject
+          # an explicit conflicting value.
+          if [[ -n "$module_name" && "$module_name" != "wlan" ]]; then
+            echo "Unexpected Pronto module name metadata: $module_name" >&2
+            exit 1
+          fi
           install -m 0644 "$module" lib/modules/pronto_wlan.ko
           test -L lib/modules/wlan.ko
           test "$(readlink lib/modules/wlan.ko)" = "/vendor/lib/modules/pronto_wlan.ko"
