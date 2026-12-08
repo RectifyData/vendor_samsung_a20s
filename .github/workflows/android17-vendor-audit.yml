@@ -1,0 +1,47 @@
+name: Android 17 vendor readiness audit
+on:
+  pull_request:
+    paths:
+      - 'build.prop'
+      - 'etc/**'
+      - 'bin/**'
+      - 'lib/modules/**'
+      - 'tools/**'
+      - '.github/workflows/android17-vendor-audit.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'build.prop'
+      - 'etc/**'
+      - 'bin/**'
+      - 'lib/modules/**'
+      - 'tools/**'
+      - '.github/workflows/android17-vendor-audit.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  static-readiness:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Validate existing vendor baseline
+        run: |
+          python3 -m py_compile tools/validate-source.py tools/audit-vendor.py tools/validate-android17-vendor.py
+          python3 tools/validate-source.py
+      - name: Audit vendor payload and Android 17 readiness invariants
+        run: |
+          mkdir -p artifacts
+          python3 tools/audit-vendor.py artifacts/vendor-audit.json
+          python3 tools/validate-android17-vendor.py artifacts/android17-readiness.json --audit-report artifacts/vendor-audit.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: a20s-android17-static-readiness
+          path: artifacts/
+          if-no-files-found: warn
