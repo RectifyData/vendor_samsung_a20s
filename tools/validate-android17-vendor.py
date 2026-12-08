@@ -118,10 +118,10 @@ def main():
     require(len(firmware_search) == 1
             and "/vendor/firmware/" in firmware_search[0].split(),
             "ueventd searches the packaged /vendor/firmware directory")
-    require(re.search(r"(?m)^/sys/class/leds/lcd-backlight\\s+brightness\\s+0664\\s+system\\s+system$", ueventd),
+    require(re.search(r"(?m)^/sys/class/leds/lcd-backlight\s+brightness\s+0664\s+system\s+system$", ueventd),
             "ueventd grants the Android lights HAL write access to LCD brightness")
     for node in ("/dev/wcnss_wlan", "/dev/wcnss_ctrl"):
-        require(re.search(rf"(?m)^{re.escape(node)}\\s+0660\\s+system\\s+system$", ueventd),
+        require(re.search(rf"(?m)^{re.escape(node)}\s+0660\s+system\s+system$", ueventd),
                 node + " is available to the WCNSS system service")
     for path in (
         "firmware/wlan/prima/WCNSS_cfg.dat",
