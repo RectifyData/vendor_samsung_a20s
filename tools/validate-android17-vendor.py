@@ -142,7 +142,7 @@ def main():
     property_contexts = read("etc/selinux/vendor_property_contexts")
     legacy_factory_props = [
         line.strip() for line in property_contexts.splitlines()
-        if re.match(r"persist\\.factory\\.mmi\\.(mode|running)\\s+", line)
+        if re.match(r"persist\.factory\.mmi\.(mode|running)\s+", line)
         and "u:object_r:system_prop:s0" in line
     ]
     if legacy_factory_props:
