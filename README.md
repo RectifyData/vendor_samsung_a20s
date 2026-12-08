@@ -4,6 +4,24 @@ Clean A207MUBS4CWF1 Android 11 baseline. Six redundant SELinux alias pairs remov
 
 The reconstruct workflow builds a 960 MiB raw ext4 vendor image from the Git dump, preserving known labels and fs_config overrides and inferring other metadata. Read-only mount and e2fsck verification are mandatory before publishing a prerelease. The image is experimental, not stock-metadata-identical, not AVB signed, and not boot tested. Back up vendor before any device testing. Verify partition capacity and decompress vendor.img.gz before use.
 
+
+### Pronto WLAN bring-up follow-up
+
+The vendor dump packages the WLAN calibration/NV files in
+`/vendor/firmware/wlan/prima`. The previous `ueventd.rc` search list covered
+only the APNHLOS and modem firmware mounts, so firmware requests for those
+packaged files could not resolve through ueventd. The search list now includes
+`/vendor/firmware/`. The `pronto_wlan` module load is also moved to
+`early-boot`: vendor filesystems are already mounted, and the module is
+requested before the `main` service class can start WCNSS/CNSS services.
+
+Static checks verify the search path, all four WLAN firmware files, module
+vermagic, load order, and the `wlan.ko` compatibility symlink. This does not
+prove a firmware handshake or network scan. The December 8 boot capture still
+ends with PID 1 exiting with status 127 before vendor `early-boot`; this
+vendor-side fix therefore cannot, by itself, clear that earlier system-init
+failure. The installed system partition's `/init` and
+`/system/bin/init` still need to be inspected.
 ## Unencrypted bring-up preview
 
 Removes only `fileencryption=ice` from the vendor userdata fstab entry for experimental GSI testing, in response to `enablefilecrypto_failed` (K00R). This does not decrypt previously encrypted data. Back up data before testing; a clean unencrypted userdata filesystem may be necessary. Do not use this build for sensitive data. No automatic formatting or changes to EFS, keys, or crypto self-tests. Other system or boot fstab/init rules may still enforce encryption. Firmware mountpoint directories are restored during reconstruction.
