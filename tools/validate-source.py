@@ -34,7 +34,7 @@ expected=original(p).replace(b"/sys/kernel/qvr_external_sensor/fd  0660  system 
 firmware_line=b"firmware_directories /vendor/firmware_mnt/image/  /vendor/firmware-modem/image/"
 require(expected.count(firmware_line)==1,"unexpected stock firmware search paths")
 expected=expected.replace(firmware_line,b"firmware_directories /vendor/firmware/ /vendor/firmware_mnt/image/ /vendor/firmware-modem/image/",1)
-expected=expected.replace(b"# LED class devices\\n", b"# LED class devices\\n# Android lights HAL controls panel brightness as system:system.\\n/sys/class/leds/lcd-backlight brightness 0664 system system\\n", 1)
+expected=expected.replace(b"# LED class devices\n", b"# LED class devices\n# Android lights HAL controls panel brightness as system:system.\n/sys/class/leds/lcd-backlight brightness 0664 system system\n", 1)
 require(b"/sys/class/leds/lcd-backlight brightness 0664 system system" in expected, "missing LCD backlight ownership rule")
 require(read(p)==expected,"unexpected ueventd edits")
 require(b"firmware_directories /vendor/firmware/" in read(p),
