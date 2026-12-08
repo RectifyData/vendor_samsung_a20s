@@ -374,6 +374,8 @@ firmware_directories /vendor/firmware/ /vendor/firmware_mnt/image/ /vendor/firmw
 /dev/hardwareinfo        0660   root     system
 
 # LED class devices
+# Android lights HAL controls panel brightness as system:system.
+/sys/class/leds/lcd-backlight brightness 0664 system system
 /sys/class/leds/red      delay_on     0640    system    system
 /sys/class/leds/red      delay_off    0640    system    system
 /sys/class/leds/red      breath       0640    system    system
