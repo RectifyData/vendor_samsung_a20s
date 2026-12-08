@@ -22,6 +22,22 @@ ends with PID 1 exiting with status 127 before vendor `early-boot`; this
 vendor-side fix therefore cannot, by itself, clear that earlier system-init
 failure. The installed system partition's `/init` and
 `/system/bin/init` still need to be inspected.
+## Brightness and WLAN startup follow-up
+
+The physical MDSS panel exposes its backlight through
+`/sys/class/leds/lcd-backlight/brightness`. The vendor ueventd rules now
+assign that control to `system:system` with mode `0664`, allowing the
+Samsung lights HAL to apply Android brightness-slider updates. Existing
+SELinux labeling and write access for `hal_light_default` are retained.
+
+Wi-Fi startup now waits, with a bounded five-second timeout per path, for the
+Pronto module (`/sys/module/wlan`) and the two built-in WCNSS character
+devices before the WCNSS service definitions are reached. Static checks also
+cover their ueventd ownership, SELinux device labels, and the legacy Wi-Fi HAL.
+This is a startup-order hardening change, not proof of a successful firmware
+handshake or scan; the attached December 8 capture is from TWRP for its live
+logs and does not include a complete Android userspace Wi-Fi startup trace.
+
 ## Unencrypted bring-up preview
 
 Removes only `fileencryption=ice` from the vendor userdata fstab entry for experimental GSI testing, in response to `enablefilecrypto_failed` (K00R). This does not decrypt previously encrypted data. Back up data before testing; a clean unencrypted userdata filesystem may be necessary. Do not use this build for sensitive data. No automatic formatting or changes to EFS, keys, or crypto self-tests. Other system or boot fstab/init rules may still enforce encryption. Firmware mountpoint directories are restored during reconstruction.
