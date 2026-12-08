@@ -31,7 +31,12 @@ for n,line in enumerate(read(p).decode().splitlines(),1):
     seen.add(key)
 p="ueventd.rc"
 expected=original(p).replace(b"/sys/kernel/qvr_external_sensor/fd  0660  system  system",b"/sys/kernel/qvr_external_sensor fd 0660 system system").replace(b"\n*/\n",b"\n# Removed stray C-style comment terminator\n")
+firmware_line=b"firmware_directories /vendor/firmware_mnt/image/  /vendor/firmware-modem/image/"
+require(expected.count(firmware_line)==1,"unexpected stock firmware search paths")
+expected=expected.replace(firmware_line,b"firmware_directories /vendor/firmware/ /vendor/firmware_mnt/image/ /vendor/firmware-modem/image/",1)
 require(read(p)==expected,"unexpected ueventd edits")
+require(b"firmware_directories /vendor/firmware/" in read(p),
+        "ueventd must search the packaged WLAN firmware directory")
 for n,line in enumerate(read(p).decode().splitlines(),1):
     tok=line.split("#",1)[0].split()
     if not tok: continue
@@ -132,12 +137,16 @@ require(read("etc/wifi/indoorchannel.info")==original("etc/wifi/indoorchannel.in
 # The WLAN module and its daemons must be present before their init services run.
 wifi_init = read("etc/init/wifi_netfix.rc").decode()
 wifi_module = "exec u:r:vendor_modprobe:s0 -- /vendor/bin/modprobe -a -d /vendor/lib/modules pronto_wlan"
-require("on boot\n" in wifi_init and "on early-init\n" not in wifi_init,
-        "Pronto must load after vendor filesystem setup, before class main")
+require("on early-boot\n" in wifi_init and "on boot\n" not in wifi_init,
+        "Pronto must load after vendor mounts and before class main starts")
 require(wifi_module in wifi_init and wifi_init.index(wifi_module) < wifi_init.index("service wcnss-service"),
         "Wi-Fi module load must precede the WCNSS service definition")
 require((ROOT/"lib/modules/pronto_wlan.ko").is_file(),
         "missing vendor Pronto WLAN module")
+for firmware in ("WCNSS_cfg.dat", "WCNSS_qcom_cfg.ini",
+                 "WCNSS_qcom_wlan_nv.bin", "WCNSS_wlan_dictionary.dat"):
+    require((ROOT/"firmware/wlan/prima"/firmware).is_file(),
+            "missing packaged WLAN firmware "+firmware)
 expected_wlan_vermagic = b"vermagic=4.9.227-perf-22853213 SMP preempt mod_unload modversions aarch64"
 require(expected_wlan_vermagic in read("lib/modules/pronto_wlan.ko"),
         "Pronto WLAN module vermagic does not match the A20s kernel build")
