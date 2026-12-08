@@ -138,6 +138,9 @@ require(wifi_module in wifi_init and wifi_init.index(wifi_module) < wifi_init.in
         "Wi-Fi module load must precede the WCNSS service definition")
 require((ROOT/"lib/modules/pronto_wlan.ko").is_file(),
         "missing vendor Pronto WLAN module")
+expected_wlan_vermagic = b"vermagic=4.9.227-perf-22853213 SMP preempt mod_unload modversions aarch64"
+require(expected_wlan_vermagic in read("lib/modules/pronto_wlan.ko"),
+        "Pronto WLAN module vermagic does not match the A20s kernel build")
 require(b"pronto_wlan.ko" in read("lib/modules/modules.load") and
         b"/vendor/lib/modules/pronto_wlan.ko:" in read("lib/modules/modules.dep"),
         "Pronto module metadata must match the vendor module path")
