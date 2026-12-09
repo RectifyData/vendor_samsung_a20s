@@ -7,8 +7,8 @@ on:
         required: false
         type: string
   push:
-    branches: [main, fix/pronto-wlan-module-abi]
-    paths: ['etc/**', 'ueventd.rc', 'bin/**', 'tools/reconstruct-vendor.py', 'tools/audit-vendor.py', 'tools/pronto-release-tag.txt']
+    branches: [main, fix/pronto-wlan-module-abi, fix/a20s-wifi-runtime-wake-latency]
+    paths: ['etc/**', 'ueventd.rc', 'bin/**', 'tools/reconstruct-vendor.py', 'tools/audit-vendor.py', 'tools/pronto-release-tag.txt', 'tools/validate-wifi-runtime.py', '.github/workflows/reconstruct-vendor.yml']
 permissions:
   contents: write
 
@@ -84,7 +84,8 @@ jobs:
       - name: Audit clean vendor source
         run: |
           python3 tools/validate-source.py
-          python3 -m py_compile tools/reconstruct-vendor.py tools/validate-source.py tools/audit-vendor.py
+          python3 tools/validate-wifi-runtime.py
+          python3 -m py_compile tools/reconstruct-vendor.py tools/validate-source.py tools/audit-vendor.py tools/validate-wifi-runtime.py
           python3 tools/audit-vendor.py artifacts/vendor-audit.json
       - name: Reconstruct and verify every inode
         run: |
