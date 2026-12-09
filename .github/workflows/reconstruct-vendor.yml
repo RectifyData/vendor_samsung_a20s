@@ -8,7 +8,7 @@ on:
         type: string
   push:
     branches: [main, fix/pronto-wlan-module-abi, fix/a20s-wifi-runtime-wake-latency]
-    paths: ['etc/**', 'ueventd.rc', 'bin/**', 'tools/reconstruct-vendor.py', 'tools/audit-vendor.py', 'tools/pronto-release-tag.txt', 'tools/validate-wifi-runtime.py', 'tools/validate-source.py', '.github/workflows/reconstruct-vendor.yml']
+    paths: ['etc/**', 'firmware/**', 'ueventd.rc', 'bin/**', 'tools/reconstruct-vendor.py', 'tools/audit-vendor.py', 'tools/pronto-release-tag.txt', 'tools/validate-wifi-runtime.py', 'tools/validate-source.py', '.github/workflows/reconstruct-vendor.yml']
 permissions:
   contents: write
 
