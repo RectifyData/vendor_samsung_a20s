@@ -19,7 +19,7 @@ def require(condition: bool, message: str) -> None:
 
 
 def setting_values(text: str, key: str) -> list[str]:
-    pattern = re.compile(r"^\\s*" + re.escape(key) + r"\\s*=\\s*([^#\\s]+)", re.M)
+    pattern = re.compile(r"^\s*" + re.escape(key) + r"\s*=\s*([^#\s]+)", re.M)
     return pattern.findall(text)
 
 
