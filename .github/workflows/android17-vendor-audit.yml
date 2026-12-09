@@ -34,6 +34,7 @@ jobs:
         run: |
           python3 -m py_compile tools/validate-source.py tools/audit-vendor.py tools/validate-android17-vendor.py
           python3 tools/validate-source.py
+          python3 tools/validate-wifi-runtime.py
       - name: Audit vendor payload and Android 17 readiness invariants
         run: |
           mkdir -p artifacts
