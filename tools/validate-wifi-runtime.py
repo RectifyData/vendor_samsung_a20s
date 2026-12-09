@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate A20s Pronto WLAN runtime power-policy configuration."""
+"""Validate conservative A20s Pronto WLAN runtime policy in both config copies."""
 
 from pathlib import Path
 import re
@@ -19,19 +19,27 @@ def require(condition: bool, message: str) -> None:
 
 
 def setting_values(text: str, key: str) -> list[str]:
-    pattern = re.compile(r"^\s*" + re.escape(key) + r"\s*=\s*([^#\s]+)", re.M)
+    pattern = re.compile(r"^\\s*" + re.escape(key) + r"\\s*=\\s*([^#\\s]+)", re.M)
     return pattern.findall(text)
 
 
+expected = {
+    "isAndroidPsEn": "1",
+    "gEnableBmps": "1",
+    "gEnableImps": "1",
+    "gEnableModulatedDTIM": "0",
+    "gMaxLIModulatedDTIM": "10",
+    "RoamRssiDiff": "5",
+}
+
 for path in CONFIGS:
     require(path.is_file(), f"required WLAN config is missing: {path.relative_to(ROOT)}")
-    text = path.read_text(encoding="utf-8")
-    ps = setting_values(text, "isAndroidPsEn")
-    require(ps == ["1"], f"{path.relative_to(ROOT)} must contain exactly one isAndroidPsEn=1")
-    require(setting_values(text, "gEnableBmps") == ["1"],
-            f"{path.relative_to(ROOT)} must retain beacon-mode power saving")
-    require(setting_values(text, "gEnableImps") == ["1"],
-            f"{path.relative_to(ROOT)} must retain idle-mode power saving")
+    contents = path.read_text(encoding="utf-8")
+    for key, value in expected.items():
+        actual = setting_values(contents, key)
+        require(actual == [value],
+                f"{path.relative_to(ROOT)} must contain exactly one {key}={value}; found {actual}")
 
-print("PASS: firmware and vendor Wi-Fi configs hand runtime power-save policy to Android")
-print("PASS: BMPS and IMPS remain enabled; no blanket Wi-Fi power-save disable")
+print("PASS: both Pronto configs use Android/host-controlled power-save policy")
+print("PASS: BMPS and IMPS stay enabled; modulated DTIM stays disabled (DTIM 1 on resume)")
+print("PASS: roaming RSSI delta is the Qualcomm default (5 dB); fast roaming remains unchanged")
