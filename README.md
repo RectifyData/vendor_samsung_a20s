@@ -69,11 +69,24 @@ WCNSS firmware handshake, CNSS daemon startup, and Wi-Fi scanning.
 
 ## WLAN runtime power-management follow-up
 
-The two packaged Qualcomm WLAN configuration files now agree on
-`isAndroidPsEn=1`. The pinned Pronto driver documents this as handing Wi-Fi
-power-save policy to the host/Android framework instead of letting the driver
-core make those decisions internally. BMPS and IMPS remain enabled, so this
-is not a blanket power-save disable. Android's own low-latency policy can now
-request reduced power saving while interactive traffic is active. This is a
-runtime-policy compatibility adjustment; it still requires on-device testing
-for throughput, reconnect stability, idle drain and roaming.
+The firmware-side and vendor-side Pronto configs are kept aligned on the
+runtime power policy. Both set `isAndroidPsEn=1`, handing power-save decisions
+to the Android/host side while retaining normal BMPS and IMPS support.
+
+The pinned 4.9 Pronto driver uses a nonzero `gEnableModulatedDTIM` value when
+the host enters its higher-DTIM state: it ignores the regular DTIM schedule
+and programs the configured modulated DTIM period. The original firmware
+config set this to 3, while the driver default is 0 (disabled). This can
+increase buffered-packet latency while the host is suspended. The candidate
+sets `gEnableModulatedDTIM=0` and restores the documented default maximum
+listen-interval value of 10. It does not disable BMPS/IMPS globally.
+
+The firmware config also used `RoamRssiDiff=3`, while the vendor-side copy
+used 5. The candidate aligns both to the Qualcomm driver default of 5 dB,
+reducing unnecessary roam triggers without disabling `FastRoamEnabled`.
+
+These changes target idle/screen-off packet latency and inconsistent roaming
+policy. They still require on-device testing for throughput, roaming,
+reconnect stability, battery drain, and actual wake latency. The framebuffer
+candidate separately logs display-thread, panel-on, fence-wait, and
+backlight-restore timings without changing fence timeout semantics.
