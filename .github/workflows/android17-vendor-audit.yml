@@ -1,4 +1,4 @@
-name: Android 17 vendor readiness audit
+name: Android 17 vendor readiness and strict ABI gate
 on:
   pull_request:
     paths:
@@ -7,6 +7,8 @@ on:
       - 'bin/**'
       - 'lib/modules/**'
       - 'tools/**'
+      - 'docs/**'
+      - 'README.md'
       - '.github/workflows/android17-vendor-audit.yml'
   push:
     branches: [main]
@@ -16,6 +18,8 @@ on:
       - 'bin/**'
       - 'lib/modules/**'
       - 'tools/**'
+      - 'docs/**'
+      - 'README.md'
       - '.github/workflows/android17-vendor-audit.yml'
   workflow_dispatch:
 
@@ -40,9 +44,18 @@ jobs:
           python3 tools/audit-vendor.py artifacts/vendor-audit.json
           python3 tools/audit-elf-abis.py artifacts/vendor-abi-audit.json
           python3 tools/validate-android17-vendor.py artifacts/android17-readiness.json --audit-report artifacts/vendor-audit.json
-      - uses: actions/upload-artifact@v4
+      - name: Upload diagnostic reports before enforcing final ABI gate
         if: always()
+        uses: actions/upload-artifact@v4
         with:
           name: a20s-android17-static-readiness
           path: artifacts/
           if-no-files-found: warn
+      - name: Enforce strict AArch64-only vendor userland
+        if: always()
+        run: |
+          test -s artifacts/vendor-abi-audit.json || {
+            echo "::error::The ELF ABI inventory was not produced; the vendor ABI gate cannot pass."
+            exit 1
+          }
+          python3 tools/audit-elf-abis.py artifacts/vendor-abi-audit.json --require-64-bit-only
