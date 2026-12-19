@@ -81,8 +81,8 @@ for line in ["ro.config.media_sound=Media_preview_Touch_the_light.ogg\n","ro.con
     b=line.encode()
     require(expected.count(b)==1,"unexpected stock legacy property: "+line)
     expected=expected.replace(b,b"",1)
-abi_old=b"ro.vendor.product.cpu.abilist=arm64-v8a,armeabi-v7a,armeabi\\nro.vendor.product.cpu.abilist32=armeabi-v7a,armeabi\\nro.vendor.product.cpu.abilist64=arm64-v8a\\n"
-abi_new=b"ro.vendor.product.cpu.abilist=arm64-v8a\\nro.vendor.product.cpu.abilist64=arm64-v8a\\n"
+abi_old=b"ro.vendor.product.cpu.abilist=arm64-v8a,armeabi-v7a,armeabi\nro.vendor.product.cpu.abilist32=armeabi-v7a,armeabi\nro.vendor.product.cpu.abilist64=arm64-v8a\n"
+abi_new=b"ro.vendor.product.cpu.abilist=arm64-v8a\nro.vendor.product.cpu.abilist64=arm64-v8a\n"
 require(expected.count(abi_old)==1,"unexpected vendor ABI baseline")
 expected=expected.replace(abi_old,abi_new,1)
 expected=expected.replace(b"persist.vendor.radio.enableadvancedscan=false\n",
