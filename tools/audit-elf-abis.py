@@ -10,6 +10,7 @@ import os
 import pathlib
 import shlex
 import struct
+import subprocess
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -35,6 +36,27 @@ def elf_info(path):
         "class": 32 if elf_class == 1 else 64,
         "machine": machine,
         "arch": arch,
+    }
+
+
+def readelf_details(path):
+    """Return the ELF interpreter and DT_NEEDED names when binutils is available."""
+    try:
+        program = subprocess.run(
+            ["readelf", "-l", str(path)], capture_output=True, text=True, check=False
+        ).stdout
+        dynamic = subprocess.run(
+            ["readelf", "-d", str(path)], capture_output=True, text=True, check=False
+        ).stdout
+    except OSError:
+        return {"interpreter": None, "needed": [], "readelf_available": False}
+    import re
+    match = re.search(r"Requesting program interpreter:\s*([^\]]+)", program)
+    needed = re.findall(r"Shared library: \[([^\]]+)\]", dynamic)
+    return {
+        "interpreter": match.group(1).strip() if match else None,
+        "needed": sorted(set(needed)),
+        "readelf_available": True,
     }
 
 
@@ -116,6 +138,25 @@ for rc in sorted(set(rc_files)):
                 **info,
             })
 
+lib64_names = {
+    path.name for path in (ROOT / "lib64").rglob("*")
+    if path.is_file() or path.is_symlink()
+}
+for service in service_elf32:
+    details = readelf_details(vendor_path(service["path"]))
+    service.update(details)
+    service["needed_present_in_vendor_lib64"] = [
+        name for name in details["needed"] if name in lib64_names
+    ]
+    service["needed_missing_from_vendor_lib64"] = [
+        name for name in details["needed"] if name not in lib64_names
+    ]
+
+elf32_libs_without_64bit_basename = [
+    item for item in elf32
+    if item["path"].startswith("lib/") and pathlib.Path(item["path"]).name not in lib64_names
+]
+
 report = {
     "scope": "static vendor ELF bitness and init-service audit",
     "boot_tested": False,
@@ -125,9 +166,11 @@ report = {
         "other_elf": len(other_elf),
         "init_rc_files": len(set(rc_files)),
         "init_services_with_elf32_executable": len(service_elf32),
+        "elf32_libs_without_same_basename_in_lib64": len(elf32_libs_without_64bit_basename),
         "missing_absolute_vendor_service_executables": len(missing_services),
     },
     "elf32_files": elf32,
+    "elf32_libs_without_same_basename_in_lib64": elf32_libs_without_64bit_basename,
     "other_elf": other_elf,
     "init_services_with_elf32_executable": service_elf32,
     "missing_absolute_vendor_service_executables": missing_services,
