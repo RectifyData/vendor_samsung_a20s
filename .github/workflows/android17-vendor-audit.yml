@@ -52,7 +52,7 @@ jobs:
           path: artifacts/
           if-no-files-found: warn
       - name: Enforce strict AArch64-only vendor userland
-        if: always()
+        if: success()
         run: |
           test -s artifacts/vendor-abi-audit.json || {
             echo "::error::The ELF ABI inventory was not produced; the vendor ABI gate cannot pass."
