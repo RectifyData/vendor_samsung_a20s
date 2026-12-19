@@ -38,6 +38,7 @@ jobs:
         run: |
           mkdir -p artifacts
           python3 tools/audit-vendor.py artifacts/vendor-audit.json
+          python3 tools/audit-elf-abis.py artifacts/vendor-abi-audit.json
           python3 tools/validate-android17-vendor.py artifacts/android17-readiness.json --audit-report artifacts/vendor-audit.json
       - uses: actions/upload-artifact@v4
         if: always()
