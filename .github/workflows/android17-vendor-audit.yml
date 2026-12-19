@@ -32,12 +32,13 @@ jobs:
           fetch-depth: 0
       - name: Validate existing vendor baseline
         run: |
-          python3 -m py_compile tools/validate-source.py tools/audit-vendor.py tools/validate-android17-vendor.py
+          python3 -m py_compile tools/validate-source.py tools/audit-vendor.py tools/validate-android17-vendor.py tools/audit-elf-abis.py
           python3 tools/validate-source.py
       - name: Audit vendor payload and Android 17 readiness invariants
         run: |
           mkdir -p artifacts
           python3 tools/audit-vendor.py artifacts/vendor-audit.json
+          python3 tools/audit-elf-abis.py artifacts/vendor-abi-audit.json
           python3 tools/validate-android17-vendor.py artifacts/android17-readiness.json --audit-report artifacts/vendor-audit.json
       - uses: actions/upload-artifact@v4
         if: always()

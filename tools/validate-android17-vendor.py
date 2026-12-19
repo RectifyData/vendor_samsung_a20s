@@ -63,6 +63,21 @@ def main():
     sdk = build.get("ro.vendor.build.version.sdk")
     first_api = build.get("ro.product.first_api_level")
     sepolicy = read("etc/selinux/plat_sepolicy_vers.txt").strip()
+
+    abi_list = build.get("ro.vendor.product.cpu.abilist")
+    abi32 = build.get("ro.vendor.product.cpu.abilist32", "")
+    abi64 = build.get("ro.vendor.product.cpu.abilist64")
+    require(abi_list == "arm64-v8a" and not abi32 and abi64 == "arm64-v8a",
+            "vendor advertises only the supported AArch64 ABI")
+    boringssl_rc = read("etc/init/boringssl_self_test.rc")
+    boringssl64 = read("bin/boringssl_self_test64", binary=True)
+    require("boringssl_self_test32" not in boringssl_rc
+            and not (ROOT / "bin/boringssl_self_test32").exists(),
+            "32-bit BoringSSL test and init service are absent")
+    require(boringssl64[:4] == b"\x7fELF" and boringssl64[4] == 2
+            and boringssl64[5] == 1
+            and struct.unpack_from("<H", boringssl64, 18)[0] == 183,
+            "BoringSSL self-test is a 64-bit little-endian AArch64 ELF")
     matrix = ET.parse(ROOT / "etc/vintf/compatibility_matrix.xml").getroot()
     vendor_ndk = matrix.findtext("./vendor-ndk/version")
     manifest = ET.parse(ROOT / "etc/vintf/manifest.xml").getroot()
