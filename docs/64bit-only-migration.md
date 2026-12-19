@@ -20,11 +20,14 @@ The CI audit of the unmodified source payload found:
 
 | Measure | Count |
 |---|---:|
-| ELF32 files | 1,329 |
-| ELF64/AArch64 files | 979 |
+| Standalone ELF32 files in Android userland paths | 1,329 |
+| ELF32 native libraries embedded in vendor APKs | 17 |
+| **Total ELF32 files, including APK contents** | **1,346** |
+| Standalone ELF64/AArch64 files | 979 |
 | ELF32 libraries under `vendor/lib` with no same-basename file under `vendor/lib64` | 749 |
 | 32-bit init-service declarations | 7 |
-| Unique 32-bit service names | 6 |
+| Unique 32-bit init-service names | 6 |
+| APKs containing 32-bit native libraries | 2 |
 
 The audio service is declared twice; the later `init.qcom.rc` declaration uses `override`. The seven declarations are therefore six unique launch targets.
 
@@ -38,6 +41,7 @@ The audio service is declared twice; the later `init.qcom.rc` declaration uses `
 | Widevine DRM | 32-bit `android.hardware.drm@1.3-service.widevine` | Keep the already-present 64-bit ClearKey DRM service available. | `libwvdrmengine.so` exists only under `lib/mediadrm`; there is no AArch64 Widevine engine under `lib64/mediadrm`. A compatible 64-bit Widevine engine is needed to preserve Widevine. Do not substitute a random device's DRM blob. |
 | Media OMX | 32-bit `android.hardware.media.omx@1.0-service` | Replace the legacy OMX path with the Android Codec2 service path and the 64-bit Samsung Codec2 component store already present in `lib64`. | The AOSP OMX service is explicitly compiled 32-bit and is unsupported in 64-bit-only builds. Codec2 service, VINTF and codec XML configuration must be matched to the target system branch. |
 | Qualcomm SSG QMI daemon | 32-bit `ssgqmigd` | Obtain a compatible AArch64 `ssgqmigd64` from the same platform/software family, or port the daemon if source is available. | No A20s/SDM450-matched AArch64 daemon has been verified. Removing it without replacement could affect Qualcomm connection-security integration. |
+| SSG application JNI | 17 ELF32 libraries in `ConnectionSecurityService.apk` and `SSGTelemetryService.apk` | Rebuild the JNI modules for AArch64 from matching source and package both APKs with arm64 libraries, or deliberately remove both services as part of a reviewed SSG feature retirement. | No matching AArch64 JNI payload has been verified. These files are hidden inside APK archives, not visible in a normal `vendor/lib64` listing. |
 
 ## What must not be done
 
@@ -46,6 +50,18 @@ The audio service is declared twice; the later `init.qcom.rc` declaration uses `
 - Do not point init at an assumed `*_64` filename unless the binary is actually built and packaged.
 - Do not copy camera, Widevine or secure-service binaries from unrelated devices without ABI, dependency, firmware and hardware compatibility checks.
 - Do not disable the BoringSSL reboot safeguard. Only the unsupported 32-bit invocation is removed.
+
+## Final-image audit gate
+
+The diagnostic CI run scans standalone ELF files and native ELF members embedded in APK, JAR, APEX, CAPEX and ZIP files. The current source baseline contains 17 additional 32-bit libraries hidden in two APKs: `ConnectionSecurityService.apk` and `SSGTelemetryService.apk`.
+
+After producing a candidate vendor tree or image root, run:
+
+```sh
+python3 tools/audit-elf-abis.py --require-64-bit-only artifacts/vendor-abi-final.json
+```
+
+That strict mode returns a failure unless all scanned Android userland ELF files are AArch64. The routine CI run intentionally remains diagnostic against the untouched baseline, so it can inventory blockers without pretending the current vendor tree is already converted.
 
 ## Completion criteria
 
