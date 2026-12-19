@@ -74,7 +74,7 @@ def main():
     require("boringssl_self_test32" not in boringssl_rc
             and not (ROOT / "bin/boringssl_self_test32").exists(),
             "32-bit BoringSSL test and init service are absent")
-    require(boringssl64[:4] == b"\\x7fELF" and boringssl64[4] == 2
+    require(boringssl64[:4] == b"\x7fELF" and boringssl64[4] == 2
             and boringssl64[5] == 1
             and struct.unpack_from("<H", boringssl64, 18)[0] == 183,
             "BoringSSL self-test is a 64-bit little-endian AArch64 ELF")
