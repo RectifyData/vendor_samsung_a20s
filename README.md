@@ -8,6 +8,8 @@ The rest of this repository records the prior GSI bring-up edits: six redundant 
 
 The reconstruct workflow builds a 960 MiB raw ext4 vendor image from the Git dump, preserving known labels and fs_config overrides and inferring other metadata. Read-only mount and e2fsck verification are mandatory before publishing a prerelease. The image is experimental, not stock-metadata-identical, not AVB signed, and not boot tested. Back up vendor before any device testing. Verify partition capacity and decompress vendor.img.gz before use.
 
+Every successful reconstruction uploads the raw image, checksum, vendor audit and hybrid-ABI link report as a GitHub Actions artifact. The workflow also attempts to publish a tagged experimental prerelease. When the workflow's default token cannot create releases, set a repository Actions secret named `GH_RELEASE_TOKEN` with Contents: write permission; the verified Actions artifact remains available either way.
+
 
 ## Android 17 AArch64 HAL integration
 
