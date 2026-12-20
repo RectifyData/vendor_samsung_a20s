@@ -6,9 +6,11 @@ on:
         description: Exact RectifyData/TestKernel release tag containing the ABI-checked A20s Pronto module
         required: false
         type: string
+  pull_request:
+    paths: ['build.prop', 'etc/**', 'ueventd.rc', 'bin/**', 'lib/**', 'lib64/**', 'android17/**', 'tools/reconstruct-vendor.py', 'tools/validate-source.py', 'tools/validate-hybrid-vendor.py', 'tools/audit-vendor.py', 'tools/pronto-release-tag.txt', 'README.md', 'docs/**']
   push:
     branches: [main, fix/pronto-wlan-module-abi, rewrite/a20s-android17-vendor]
-    paths: ['build.prop', 'etc/**', 'ueventd.rc', 'bin/**', 'lib/**', 'lib64/**', 'android17/**', 'tools/reconstruct-vendor.py', 'tools/validate-source.py', 'tools/validate-hybrid-vendor.py', 'tools/audit-vendor.py', 'tools/pronto-release-tag.txt']
+    paths: ['build.prop', 'etc/**', 'ueventd.rc', 'bin/**', 'lib/**', 'lib64/**', 'android17/**', 'tools/reconstruct-vendor.py', 'tools/validate-source.py', 'tools/validate-hybrid-vendor.py', 'tools/audit-vendor.py', 'tools/pronto-release-tag.txt', 'README.md', 'docs/**']
 permissions:
   contents: write
 
