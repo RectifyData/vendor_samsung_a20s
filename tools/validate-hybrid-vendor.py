@@ -116,15 +116,25 @@ def validate_library_arch(directory, expected):
     root = ROOT / directory
     total = 0
     mismatches = []
+    aarch64_firmware_in_lib = {
+        "libpn547_fw.so", "libpn548ad_fw.so", "libpn551_fw.so",
+        "libpn553_fw.so", "libpn557_fw.so", "libsn100u_fw.so"
+    }
     for path in root.rglob("*.so"):
         if path.is_symlink() or not path.is_file():
             continue
-        if directory == "lib" and "modules" in path.relative_to(root).parts:
+        relative = path.relative_to(root)
+        if directory == "lib" and "modules" in relative.parts:
             continue
         info = elf(path)
         if info is None:
             continue
         total += 1
+        # These NFC firmware payloads and kernel modules are deliberately
+        # packaged under lib/ by the original A20M vendor layout; they are
+        # not 32-bit linker libraries.
+        if directory == "lib" and path.name in aarch64_firmware_in_lib and info == (2, 183):
+            continue
         if info != expected:
             mismatches.append(str(path.relative_to(ROOT)))
     require(not mismatches,
@@ -168,6 +178,18 @@ def main():
 
     for item in policy["preserve_arm32_services"]:
         verify_preserved_service(item)
+
+    for item in policy.get("already_aarch64_services", []):
+        binary = ROOT / item["binary"]
+        init = ROOT / item["init"]
+        require(binary.is_file(), f'{item["id"]}: existing AArch64 binary is present')
+        require(init.is_file(), f'{item["id"]}: matching init file is present')
+        if binary.is_file():
+            require(elf(binary) == (2, 183),
+                    f'{item["id"]}: existing A207M service remains ELF64 AArch64')
+        if init.is_file():
+            require(item["declaration"] in init.read_text(errors="replace").splitlines(),
+                    f'{item["id"]}: init still points to the A207M-matched service')
 
     for item in policy["replace_with_aarch64_product_build"]:
         # These are replaced only by PRODUCT_OUT binaries at image-assembly
