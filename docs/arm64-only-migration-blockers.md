@@ -26,7 +26,8 @@ The embedded files are in `ConnectionSecurityService.apk` (11 libraries) and `SS
 | Audio HAL process | AArch64 product-built service | AOSP audio service supports the `run_64bit` Soong configuration; A20M audio implementation libraries already include their own 64-bit side. |
 | CAS 1.2 process | AArch64 product-built service | Build a separate product-specific `_64` service and retain the matched CAS plugin/VINTF wiring. |
 | Camera provider | Keep A207M ARM32 stack | `camera.msm8953.so`, sensor/ISP modules, EEPROM plugins, chromatix and actuators are a single hardware-specific chain. A generic AOSP provider cannot load these ARM32 modules. |
-| Widevine + Samsung keyprov | Keep A207M ARM32 pair | The MSM8953 J8 donor does have a 64-bit DRM 1.2 service, but its Samsung provisioning HIDL package differs (`...widevine.keyprovisioning` vs this A207M `...widevine.keyprov`). Mixing these would break the trusted provisioning chain. |
+| Widevine DRM service/engine | Keep A207M ARM32 | The DRM 1.3 service and `lib/mediadrm/libwvdrmengine.so` remain ARM32. The J8 donor exposes a 64-bit DRM 1.2 engine, but its Samsung provisioning package is not an exact match. |
+| Samsung Widevine key provisioning | Already AArch64 | The original A207M `vendor.samsung.hardware.security.widevine.keyprov@1.0-service` is already ELF64/AArch64 and must be kept unchanged with its matching HIDL package. |
 | OMX | Keep ARM32 for now | Do not remove it until a product-built Codec2 service, VINTF/media XML, component store and actual playback/recording are validated together. |
 | Samsung SSG/QMI | Keep ARM32 | The available MSM8953 donor's `ssgqmigd` is also ARM32. The two privileged APKs carry ARM32 JNI dependencies. |
 | Other 32-bit files | Preserve | Retire only after tracing DT_NEEDED, init, JNI, XML/plugin references and runtime dlopen paths, with feature impact reviewed. |
