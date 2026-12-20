@@ -69,7 +69,10 @@ The audio service path is unchanged. The device init.qcom.rc override is
 preserved, so the Samsung/Qualcomm-specific groups and restart behavior remain
 in effect while the module binary comes from the Android 17 AArch64 build.
 The old camera and CAS service definitions are removed from the staged tree;
-their _64 module init files are copied from PRODUCT_OUT.
+their _64 module init files are copied from PRODUCT_OUT. The CAS service's
+generated VINTF fragment is copied and checked for
+android.hardware.cas@1.2::IMediaCasService/default, so init registration and
+VINTF declaration remain in sync.
 
 ## What this does not solve
 

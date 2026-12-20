@@ -10,6 +10,7 @@ import stat
 import subprocess
 import sys
 import tempfile
+import xml.etree.ElementTree as ET
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 SOURCE_DIRS = ("app", "bin", "etc", "firmware", "framework", "lib", "lib64", "odm", "overlay", "rfs")
@@ -88,6 +89,33 @@ def apply_service_replacements(stage, product_out, manifest):
         verify_arm64_executable(product_binary, service_id + " service")
         verify_init_rc(product_rc, entry["service_name"], entry["service_path"])
 
+        product_vintf = None
+        target_vintf = None
+        if bool(entry.get("product_vintf")) != bool(entry.get("target_vintf")):
+            raise RuntimeError(service_id + " must map both PRODUCT_OUT and staged VINTF paths")
+        if entry.get("product_vintf"):
+            product_vintf = product_out / safe_relative(entry["product_vintf"])
+            target_vintf = stage / safe_relative(entry["target_vintf"])
+            require(product_vintf.is_file(),
+                    service_id + " VINTF fragment is absent: " + str(product_vintf))
+            try:
+                vintf_root = ET.parse(product_vintf).getroot()
+            except ET.ParseError as exc:
+                raise RuntimeError(service_id + " VINTF fragment is malformed: " + str(exc)) from exc
+            require(vintf_root.tag == "manifest",
+                    service_id + " VINTF fragment root is not <manifest>")
+            if service_id == "cas":
+                cas_hal = next((hal for hal in vintf_root.findall("hal")
+                                if hal.findtext("name") == "android.hardware.cas"), None)
+                require(cas_hal is not None and "1.2" in
+                        [value.text for value in cas_hal.findall("version")],
+                        "CAS VINTF fragment must declare android.hardware.cas@1.2")
+                require(any(interface.findtext("name") == "IMediaCasService"
+                            and any(instance.text == "default"
+                                    for instance in interface.findall("instance"))
+                            for interface in cas_hal.findall("interface")),
+                        "CAS VINTF fragment must declare IMediaCasService/default")
+
         # Remove the old vendor service before installing the product-built one.
         for old in (legacy_binary, legacy_rc):
             if old.exists() or old.is_symlink():
@@ -99,6 +127,9 @@ def apply_service_replacements(stage, product_out, manifest):
         target_rc.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(product_binary, target_binary)
         shutil.copy2(product_rc, target_rc)
+        if product_vintf is not None and target_vintf is not None:
+            target_vintf.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(product_vintf, target_vintf)
         target_binary.chmod(target_binary.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
         verify_arm64_executable(target_binary, service_id + " staged service")
         verify_init_rc(target_rc, entry["service_name"], entry["service_path"])
@@ -111,6 +142,8 @@ def apply_service_replacements(stage, product_out, manifest):
             "binary_bytes": target_binary.stat().st_size,
             "init_rc": entry["target_rc"],
             "init_rc_sha256": sha256(target_rc),
+            "vintf_fragment": entry.get("target_vintf"),
+            "vintf_sha256": sha256(target_vintf) if target_vintf is not None else None,
             "elf_class": 64,
             "elf_machine": "AArch64"
         })

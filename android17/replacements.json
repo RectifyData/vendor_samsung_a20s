@@ -35,7 +35,9 @@
       "target_binary": "bin/hw/android.hardware.cas@1.2-service_64",
       "target_rc": "etc/init/android.hardware.cas@1.2-service_64.rc",
       "product_binary": "vendor/bin/hw/android.hardware.cas@1.2-service_64",
-      "product_rc": "vendor/etc/init/android.hardware.cas@1.2-service_64.rc"
+      "product_rc": "vendor/etc/init/android.hardware.cas@1.2-service_64.rc",
+      "product_vintf": "vendor/etc/vintf/manifest/android.hardware.cas@1.2-service.xml",
+      "target_vintf": "etc/vintf/manifest/android.hardware.cas@1.2-service.xml"
     }
   ],
   "not_migrated_by_this_stage": [

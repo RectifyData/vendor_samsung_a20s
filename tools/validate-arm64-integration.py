@@ -52,6 +52,13 @@ def main():
                 item["id"] + " new init executable does not match its staged vendor path")
         require(item["product_binary"].startswith("vendor/"),
                 item["id"] + " product output must be taken from PRODUCT_OUT/vendor")
+        if item["id"] == "cas":
+            require(item.get("product_vintf") ==
+                    "vendor/etc/vintf/manifest/android.hardware.cas@1.2-service.xml",
+                    "CAS PRODUCT_OUT VINTF fragment mapping is missing")
+            require(item.get("target_vintf") ==
+                    "etc/vintf/manifest/android.hardware.cas@1.2-service.xml",
+                    "CAS staged vendor VINTF fragment mapping is missing")
 
     reconstruct = (ROOT / "tools/reconstruct-vendor.py").read_text()
     require("--source-tree" in reconstruct and "source_root/d" in reconstruct,
