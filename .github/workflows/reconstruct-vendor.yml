@@ -6,9 +6,11 @@ on:
         description: Exact RectifyData/TestKernel release tag containing the ABI-checked A20s Pronto module
         required: false
         type: string
+  pull_request:
+    paths: ['build.prop', 'etc/**', 'ueventd.rc', 'bin/**', 'lib/**', 'lib64/**', 'android17/**', 'tools/reconstruct-vendor.py', 'tools/validate-source.py', 'tools/validate-hybrid-vendor.py', 'tools/audit-vendor.py', 'tools/pronto-release-tag.txt', 'README.md', 'docs/**']
   push:
-    branches: [main, fix/pronto-wlan-module-abi]
-    paths: ['etc/**', 'ueventd.rc', 'bin/**', 'tools/reconstruct-vendor.py', 'tools/audit-vendor.py', 'tools/pronto-release-tag.txt']
+    branches: [main, fix/pronto-wlan-module-abi, rewrite/a20s-android17-vendor]
+    paths: ['build.prop', 'etc/**', 'ueventd.rc', 'bin/**', 'lib/**', 'lib64/**', 'android17/**', 'tools/reconstruct-vendor.py', 'tools/validate-source.py', 'tools/validate-hybrid-vendor.py', 'tools/audit-vendor.py', 'tools/pronto-release-tag.txt', 'README.md', 'docs/**']
 permissions:
   contents: write
 
@@ -83,8 +85,10 @@ jobs:
           test "$(readlink lib/modules/wlan.ko)" = "/vendor/lib/modules/pronto_wlan.ko"
       - name: Audit clean vendor source
         run: |
+          mkdir -p artifacts
           python3 tools/validate-source.py
-          python3 -m py_compile tools/reconstruct-vendor.py tools/validate-source.py tools/audit-vendor.py
+          python3 -m py_compile tools/reconstruct-vendor.py tools/validate-source.py tools/validate-hybrid-vendor.py tools/audit-vendor.py
+          python3 tools/validate-hybrid-vendor.py --output artifacts/vendor-hybrid-audit.json
           python3 tools/audit-vendor.py artifacts/vendor-audit.json
       - name: Reconstruct and verify every inode
         run: |
@@ -94,7 +98,7 @@ jobs:
           cd artifacts
           sha256sum -c vendor.img.sha256
           test "$(stat -c %s vendor.img)" -eq 1006632960
-          sha256sum vendor.img vendor.img.json vendor-audit.json > SHA256SUMS
+          sha256sum vendor.img vendor.img.json vendor-audit.json vendor-hybrid-audit.json > SHA256SUMS
           sha256sum -c SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
@@ -105,16 +109,19 @@ jobs:
             artifacts/vendor.img.json
             artifacts/SHA256SUMS
             artifacts/vendor-audit.json
+            artifacts/vendor-hybrid-audit.json
       - name: Publish reconstructed vendor prerelease
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.GH_RELEASE_TOKEN || github.token }}
         run: |
           release_tag="vendor-ext4-preview-${GITHUB_SHA:0:12}"
-          assets=(artifacts/vendor.img artifacts/vendor.img.sha256 artifacts/vendor.img.json artifacts/SHA256SUMS artifacts/vendor-audit.json)
+          assets=(artifacts/vendor.img artifacts/vendor.img.sha256 artifacts/vendor.img.json artifacts/SHA256SUMS artifacts/vendor-audit.json artifacts/vendor-hybrid-audit.json)
           if gh release view "$release_tag" >/dev/null 2>&1; then
-            # Re-runs for the same commit update the existing prerelease instead
-            # of failing because the commit-derived tag already exists.
-            gh release upload "$release_tag" "${assets[@]}" --clobber
+            if ! gh release upload "$release_tag" "${assets[@]}" --clobber; then
+              echo "::warning::Release upload was not permitted by this workflow token. The verified Actions artifact remains available."
+            fi
           else
-            gh release create "$release_tag" --target "$GITHUB_SHA" --prerelease --title "SM-A207M reconstructed ext4 vendor (experimental)" --notes "960 MiB raw ext4, reconstructed from vendor dump. SELinux contexts and vendor fs_config overrides applied; other ownership/modes inferred from Android 11 defaults and Git. All files verified by read-only mount. Includes the APEX device-mapper read-ahead context fix, six target-specific SELinux alias corrections, Bluetooth exact-match context, ueventd syntax fixes, packaged WLAN firmware search path and early-boot Pronto module loading, missing firmware mountpoints, stale WiGig module request removal, and obsolete read-only root mkdir removal. Applies stock Wi-Fi configuration ownership and mode at image construction. A manual run can import and CRC-verify a Pronto module from an exact kernel release tag. Includes a complete static vendor audit report. Disables vendor userdata FBE request for unencrypted bring-up testing; existing encrypted data is not converted. Not stock-metadata-identical, not AVB signed, not boot tested." "${assets[@]}"
+            if ! gh release create "$release_tag" --target "$GITHUB_SHA" --prerelease --title "SM-A207M reconstructed ext4 vendor (experimental)" --notes "Hybrid ABI: original A207M ARM32 camera, Widevine DRM, OMX and SSG/QMI stacks retained; native AArch64 A207M key provisioning kept; audio/CAS are separately replaceable from matching PRODUCT_OUT. Android 17 must include /system/bin/linker and /system/lib for retained ARM32 services. Image ext4/e2fsck/read-only mount verified; not boot tested or AVB signed." "${assets[@]}"; then
+              echo "::warning::GitHub blocked release creation for this workflow token (403). The verified Actions artifact remains available. Set GH_RELEASE_TOKEN to a token with Contents: write to enable prerelease publication."
+            fi
           fi
