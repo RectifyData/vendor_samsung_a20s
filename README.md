@@ -1,6 +1,6 @@
 # Galaxy A20s experimental GSI vendor
 
-**64-bit-only migration status: NOT COMPLETE.** This is the Android 11 proprietary vendor baseline, not yet an arm64-only vendor image. The vendor ABI properties advertise AArch64 only and the 32-bit BoringSSL self-test was removed, but the payload still contains 1,346 ARM32 ELF objects (1,329 standalone plus 17 inside two APKs) and active init services still invoke 32-bit executables. These cannot load on the target system without /system/bin/linker. See [the measured migration blockers](docs/arm64-only-migration-blockers.md).
+**64-bit-only migration status: NOT COMPLETE.** This is the Android 11 proprietary vendor baseline, not yet an arm64-only vendor image. The vendor ABI properties advertise AArch64 only; the 32-bit BoringSSL self-test binary was removed, while the retained 64-bit self-test now reports failures without forcing a reboot. The payload still contains 1,346 ARM32 ELF objects (1,329 standalone plus 17 inside two APKs) and active init services still invoke 32-bit executables. These cannot load on the target system without /system/bin/linker. See [the measured migration blockers](docs/arm64-only-migration-blockers.md).
 
 The Android 17 readiness workflow now runs the strict AArch64-only ABI gate. It must remain failing until the remaining ELF32 files are rebuilt for AArch64 or proven-unreferenced files are retired with their feature impact reviewed. A successful raw ext4 reconstruction is not proof of an arm64-only vendor or a boot test.
 
