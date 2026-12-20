@@ -47,7 +47,7 @@ The vendor build properties now accurately advertise `arm64-v8a` plus `armeabi-v
    - `vendor/etc/init/android.hardware.cas@1.2-service_64.rc`
    - `vendor/etc/vintf/manifest/android.hardware.cas@1.2-service.xml`
 
-The assembler checks each service as an executable ELF64 little-endian AArch64 binary. It checks init declarations, and for CAS it checks the VINTF interface and instance. It replaces only the audio and CAS service paths. Camera, Widevine/keyprov, OMX, SSG/QMI, their init files and their ARM32 library payload are left in place.
+The assembler checks each service as an executable ELF64 little-endian AArch64 binary. It checks init declarations, and for CAS it checks the VINTF interface and instance. It replaces only the audio and CAS service paths. The camera provider and full camera stack, Widevine DRM service/engine, OMX service, and SSG/QMI remain ARM32 with their matching init files and libraries. The Samsung Widevine key-provisioning service remains in its original AArch64 ABI with its matching `widevine.keyprov` HIDL package.
 
 Run from the vendor repository root:
 
