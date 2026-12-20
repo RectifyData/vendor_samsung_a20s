@@ -33,14 +33,7 @@
       "binary": "bin/hw/android.hardware.drm@1.3-service.widevine",
       "init": "etc/init/android.hardware.drm@1.3-service.widevine.rc",
       "declaration": "service vendor.drm-widevine-hal-1-3 /vendor/bin/hw/android.hardware.drm@1.3-service.widevine",
-      "reason": "The Qualcomm MSM8953 donor exposes a different Widevine/key-provisioning HAL package and an older DRM service interface. Do not mix that service with the A207M keyprov interface without a matched, tested provisioning stack."
-    },
-    {
-      "id": "widevine-key-provisioning",
-      "binary": "bin/vendor.samsung.hardware.security.widevine.keyprov@1.0-service",
-      "init": "etc/init/vendor.samsung.hardware.security.widevine.keyprov@1.0-service.rc",
-      "declaration": "service vendor.wvkprov_server_hal /vendor/bin/vendor.samsung.hardware.security.widevine.keyprov@1.0-service",
-      "reason": "Preserve the A207M-specific Samsung key-provisioning service and its matching HIDL package."
+      "reason": "The A207M Widevine DRM 1.3 service and lib/mediadrm engine are ARM32. Keep them with the matched A207M keyprov HIDL service; the neighbouring J8 donor uses a different Samsung provisioning HIDL package."
     },
     {
       "id": "omx",
@@ -89,5 +82,14 @@
       "/system"
     ],
     "module_alias": "lib/modules/wlan.ko -> /vendor/lib/modules/pronto_wlan.ko"
-  }
+  },
+  "already_aarch64_services": [
+    {
+      "id": "widevine-keyprov",
+      "binary": "bin/vendor.samsung.hardware.security.widevine.keyprov@1.0-service",
+      "init": "etc/init/vendor.samsung.hardware.security.widevine.keyprov@1.0-service.rc",
+      "declaration": "service vendor.wvkprov_server_hal /vendor/bin/vendor.samsung.hardware.security.widevine.keyprov@1.0-service",
+      "reason": "The original A207M Samsung key-provisioning service is already ELF64/AArch64 and matches the A207M keyprov HIDL package; preserve it unchanged."
+    }
+  ]
 }
