@@ -68,7 +68,7 @@ The Qualcomm MSM8953 donor contains useful 64-bit Qualcomm pieces, but it is not
 - The M11/A207F-derived vendor has a different firmware generation and camera module inventory. Its camera HAL and sensor stack are not a drop-in A207M replacement.
 - AOSP provides generic 64-bit service targets, but it does not provide Samsung's proprietary camera sensor/ISP, Widevine keys or Samsung SSG implementation.
 
-The donor binaries remain references for future matching work, not unverified payload imports.
+The donor binaries remain references for future matching work, not unverified payload imports. The existing A207M key-provisioning service is already AArch64, which is why its original binary, init file and VINTF package are retained.
 
 ## Architecture-aware library and symlink rules
 
