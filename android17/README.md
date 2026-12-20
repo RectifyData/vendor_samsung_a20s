@@ -1,80 +1,100 @@
-# SM-A207M Android 17 hybrid-ABI vendor inventory
+# Android 17 hybrid vendor integration — SM-A207M
 
-**Status: hybrid AArch64/ARM32 migration. The vendor is not 64-bit-only and has not been boot-certified.**
+**Status: hybrid ABI bring-up, not a 64-bit-only vendor and not boot-certified.**
 
-The matched source is the Android 11 SM-A207M A207MUBS4CWF1 vendor payload. The previous strict 64-bit-only plan would have required replacing or removing every ARM32 executable, shared library and embedded native object. That would discard hardware-critical functionality without verified substitutes. The current design instead migrates services with real AArch64 implementations and retains the rest in their original ARM32 paths.
+The source vendor is the matched Android 11 SM-A207M A207MUBS4CWF1 payload. We keep AArch64 and ARM32 components in their correct locations instead of pretending every proprietary blob has an AArch64 replacement.
 
-## Measured baseline
+## Architecture policy
 
-The static source audit reports:
-
-| Finding | Count |
-|---|---:|
-| Standalone ELF32 | 1,329 |
-| Embedded ELF32 in APK/JAR/APEX/ZIP | 17 |
-| **Total ELF32** | **1,346** |
-| Standalone AArch64 ELF64 | 979 |
-| Active init declarations referencing ELF32 executables | 7 declarations / 6 unique services |
-| ELF32 libraries under `lib/` with no same-basename counterpart in `lib64/` | 749 |
-
-The embedded files are in `ConnectionSecurityService.apk` (11 libraries) and `SSGTelemetryService.apk` (6 libraries). They are preserved; they are not stripped or re-signed as arbitrary ZIP edits.
-
-## Replacement boundary
-
-| Component | Current handling | Why |
+| Component | Runtime ABI | Decision |
 |---|---|---|
-| Audio HAL process | AArch64 product-built service | AOSP audio service supports the `run_64bit` Soong configuration; A20M audio implementation libraries already include their own 64-bit side. |
-| CAS 1.2 process | AArch64 product-built service | Build a separate product-specific `_64` service and retain the matched CAS plugin/VINTF wiring. |
-| Camera provider | Keep A207M ARM32 stack | `camera.msm8953.so`, sensor/ISP modules, EEPROM plugins, chromatix and actuators are a single hardware-specific chain. A generic AOSP provider cannot load these ARM32 modules. |
-| Widevine + Samsung keyprov | Keep A207M ARM32 pair | The MSM8953 J8 donor does have a 64-bit DRM 1.2 service, but its Samsung provisioning HIDL package differs (`...widevine.keyprovisioning` vs this A207M `...widevine.keyprov`). Mixing these would break the trusted provisioning chain. |
-| OMX | Keep ARM32 for now | Do not remove it until a product-built Codec2 service, VINTF/media XML, component store and actual playback/recording are validated together. |
-| Samsung SSG/QMI | Keep ARM32 | The available MSM8953 donor's `ssgqmigd` is also ARM32. The two privileged APKs carry ARM32 JNI dependencies. |
-| Other 32-bit files | Preserve | Retire only after tracing DT_NEEDED, init, JNI, XML/plugin references and runtime dlopen paths, with feature impact reviewed. |
+| Audio HAL service | AArch64 | Build the AOSP service with `android_hardware_audio.run_64bit=true`; keep the existing A20M 64-bit audio implementation libraries. |
+| CAS 1.2 service | AArch64 | Build the product-specific `android.hardware.cas@1.2-service_64` target and its matching init/VINTF files. |
+| Camera provider and camera HAL | ARM32 | Preserve the complete A207M camera provider, `camera.msm8953.so`, sensor/ISP/EEPROM modules, chromatix and actuator payload. |
+| Widevine and Samsung key provisioning | ARM32 | Preserve the matched A207M service, keyprov HIDL package and DRM engine. |
+| OMX media service | ARM32 | Keep the existing service until the replacement Codec2 path is built and tested end-to-end. |
+| Samsung SSG/QMI | ARM32 | Preserve `ssgqmigd` and both Samsung privileged apps with their embedded native libraries. |
+| Remaining vendor blobs | Original ABI | Keep them untouched until an exact replacement is proven or a feature is deliberately retired. |
 
-The current vendor payload is not modified by the Android 17 image assembler. It replaces only the audio and CAS service paths in a temporary staged tree after verifying the exact Android product output.
+The baseline audit finds 1,346 ARM32 ELF objects: 1,329 standalone and 17 embedded in the two SSG-related APKs. These are not deleted. Some libraries have no same-basename AArch64 counterpart, particularly the camera plugins. A 64-bit generic HAL executable cannot load a 32-bit hardware implementation.
 
-## Android 17 system requirement
+## Required Android 17 system runtime
 
-A vendor partition cannot provide the system interpreter named by a 32-bit ELF's `PT_INTERP`. The retained ARM32 services use `/system/bin/linker`, so the target Android 17 system image must contain:
+A vendor image cannot create `/system/bin/linker`. The Android 17 system image must be built with both 64-bit and 32-bit runtime support so that the remaining ARM32 vendor services can execute.
 
-- `/system/bin/linker` (ARM32),
-- the matching `/system/lib` Bionic/runtime libraries,
-- 32-bit vendor linker namespaces and compatible VNDK dependencies,
-- AArch64 linker/runtime in parallel.
+Include [a20s-android17-boardconfig.mk](a20s-android17-boardconfig.mk) from the actual A20s `BoardConfig.mk`, after the target has selected `TARGET_ARCH := arm64`. The fragment enables:
 
-Include `android17/a20s-android17-boardconfig.mk` from the A20s BoardConfig after selecting `TARGET_ARCH := arm64`. It enables both `TARGET_SUPPORTS_64_BIT_APPS` and `TARGET_SUPPORTS_32_BIT_APPS`. A GSI containing only `linker64` cannot run the preserved camera, Widevine/keyprov, OMX or SSG/QMI processes. The vendor ABI properties now advertise the two architectures honestly.
+~~~make
+TARGET_SUPPORTS_64_BIT_APPS := true
+TARGET_SUPPORTS_32_BIT_APPS := true
+~~~
 
-## Link and path integrity
+This causes the product build to include the ARM32 linker and matching system runtime libraries alongside AArch64. A system image that has only `/system/bin/linker64` is not compatible with the retained ARM32 services. Verify `/system/bin/linker`, `/system/lib`, and the vendor linker namespace in the final system image; do not infer their presence from vendor properties.
 
-The vendor has separate architecture trees:
+The vendor build properties now accurately advertise `arm64-v8a` plus `armeabi-v7a/armeabi`. This does not mean every vendor process is 32-bit; it records the actual mixed payload.
 
-- `lib/` contains ARM32 libraries.
-- `lib64/` contains AArch64 libraries.
-- Adreno symlinks inside both trees use relative `egl/` targets and remain local to their ABI.
-- `lib/modules/wlan.ko` remains an alias to the single packaged `/vendor/lib/modules/pronto_wlan.ko`.
-- RFS links into `/data`, `/mnt/vendor/persist` and firmware mountpoints are runtime targets. They must not be replaced with fake files in the vendor image.
+## Build the AArch64 service replacements
 
-The hybrid validator rejects unresolved internal links and any cross-ABI symlink. It deliberately allows known runtime mount targets.
+1. Use the Android 17 source tree matching the intended GSI release and the SM-A207M product/device configuration.
+2. Apply [patches/hardware_interfaces_cas_arm64.patch](patches/hardware_interfaces_cas_arm64.patch) to `hardware/interfaces`. Check the patch context against the exact CAS module revision.
+3. Include [a20s-android17.mk](a20s-android17.mk) from the A20s product `device.mk`.
+4. Include [a20s-android17-boardconfig.mk](a20s-android17-boardconfig.mk) from the A20s `BoardConfig.mk`.
+5. Build the product and confirm the following exist under `PRODUCT_OUT`:
+   - `vendor/bin/hw/android.hardware.audio.service`
+   - `vendor/etc/init/android.hardware.audio.service.rc`
+   - `vendor/bin/hw/android.hardware.cas@1.2-service_64`
+   - `vendor/etc/init/android.hardware.cas@1.2-service_64.rc`
+   - `vendor/etc/vintf/manifest/android.hardware.cas@1.2-service.xml`
 
-## CI acceptance criteria
+The assembler checks each service as an executable ELF64 little-endian AArch64 binary. It checks init declarations, and for CAS it checks the VINTF interface and instance. It replaces only the audio and CAS service paths. Camera, Widevine/keyprov, OMX, SSG/QMI, their init files and their ARM32 library payload are left in place.
 
-The old strict `--require-64-bit-only` gate is no longer the acceptance gate for this hybrid vendor. CI instead verifies:
-1. vendor ABI properties match the retained 32-bit and 64-bit payload;
-2. camera, Widevine/keyprov, OMX and SSG/QMI active service declarations still point to their original ELF32 binaries;
-3. the two embedded Samsung APKs retain all 17 native ELF32 libraries;
-4. `lib/` contains ARM32 shared objects and `lib64/` contains AArch64 objects;
-5. internal symlinks resolve without crossing ABI directories;
-6. BoringSSL uses the AArch64 self-test and no self-test init file forces a reboot.
+Run from the vendor repository root:
 
-The ELF inventory is still uploaded so any newly introduced ARM32 or non-AArch64 files remain visible. This is a hybrid build, not a zero-ELF32 result.
+~~~bash
+python3 tools/build-android17-vendor.py \
+    --product-out out/target/product/a20s \
+    --output dist/vendor.img \
+    --verify-mount
+~~~
 
-## Runtime validation still required
+The assembler stages a copy and reconstructs a separate raw ext4 image. It does not modify the tracked Android 11 baseline. The overlay report records exact replacement hashes and explicitly reports that the result is hybrid and not boot-tested.
 
-- Build Android 17 with the matching 32-bit runtime; inspect `/system/bin/linker` and `/system/lib` in the final system image.
-- Boot on the SM-A207M with SELinux enforcing and inspect linker namespace failures and AVCs.
-- Verify audio and CAS AArch64 replacements register.
-- Verify camera sensor discovery and all camera modes.
-- Verify Widevine playback and Samsung key provisioning.
-- Verify OMX playback/recording, SSG/QMI, telephony, Wi-Fi, display, fingerprint, NFC and power management.
+## Neighbouring-device donor decisions
 
-A successful ext4 reconstruction or static validation is not proof of a working system boot.
+The Qualcomm MSM8953 donor contains useful 64-bit Qualcomm pieces, but it is not a complete A207M replacement set.
+
+- The J8 donor's 64-bit Widevine service is DRM HAL 1.2 and its Samsung key-provisioning service uses the `vendor.samsung.hardware.security.widevine.keyprovisioning` HIDL package. This A207M manifest uses `vendor.samsung.hardware.security.widevine.keyprov`. The service and key-provisioning libraries are therefore not copied into this vendor.
+- The M11/A207F-derived vendor has a different firmware generation and camera module inventory. Its camera HAL and sensor stack are not a drop-in A207M replacement.
+- AOSP provides generic 64-bit service targets, but it does not provide Samsung's proprietary camera sensor/ISP, Widevine keys or Samsung SSG implementation.
+
+The donor binaries remain references for future matching work, not unverified payload imports.
+
+## Architecture-aware library and symlink rules
+
+- Keep ARM32 shared libraries under `/vendor/lib`; keep AArch64 shared libraries under `/vendor/lib64`.
+- Keep the existing `lib/` and `lib64/` Adreno symlinks local to their own ABI trees (`egl/...`). Never point a 32-bit SONAME at a 64-bit object or vice versa.
+- Preserve the Pronto module alias `/vendor/lib/modules/wlan.ko -> /vendor/lib/modules/pronto_wlan.ko`.
+- Keep RFS symlinks to runtime-mounted `/data`, `/mnt/vendor/persist`, `/vendor/firmware_mnt` and `/vendor/firmware-modem`; these are mount-time targets, not missing vendor files.
+- Do not create placeholder symlinks for missing factory/diagnostic executables. The source audit reports these separately; optional factory commands must be sourced from the exact firmware or deliberately kept unavailable.
+
+Run the static checks:
+
+~~~bash
+python3 tools/validate-source.py
+python3 tools/validate-arm64-integration.py
+python3 tools/validate-hybrid-vendor.py
+python3 tools/audit-elf-abis.py artifacts/vendor-abi-audit.json
+~~~
+
+The hybrid validator checks preserved ARM32 service executables, embedded app libraries, library-directory architecture, and internal symlink targets. The ABI inventory is retained as a diagnostic report; a zero-ELF32 gate is not the acceptance criterion for this mixed-ABI design.
+
+## Acceptance criteria
+
+- Audio and CAS product replacements pass the ELF64/AArch64 and init/VINTF checks.
+- The rest of the A207M hardware stack stays in its original ABI-specific paths.
+- No symlink crosses from `lib/` into `lib64/` or vice versa.
+- Vendor ext4 reconstruction passes `e2fsck` and read-only mount verification.
+- The matching Android 17 system image contains the ARM32 linker and runtime.
+- The physical SM-A207M boots with SELinux enforcing; audio, camera, DRM/key provisioning, playback/recording, SSG/QMI, radio, Wi-Fi, fingerprint, NFC and power paths are tested.
+
+Image reconstruction is not a device boot test. No release from this stage is certified as bootable until the system runtime and physical device tests pass.
