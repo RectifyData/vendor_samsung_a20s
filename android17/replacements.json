@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "target": "samsung/a20sub/a20s (SM-A207M), Android 17, AArch64-only userspace",
+  "target": "samsung/a20sub/a20s (SM-A207M), Android 17, hybrid AArch64 + ARM32 vendor",
   "source_vendor": "Android 11 A207MUBS4CWF1 vendor baseline",
   "services": [
     {
@@ -30,10 +30,11 @@
     }
   ],
   "not_migrated_by_this_stage": [
-    "Camera provider and Qualcomm MSM8953 camera HAL: camera.msm8953.so, libmmcamera sensor/ISP plugins, actuator and chromatix modules remain ARM32; the generic 64-bit provider alone is not a working camera stack",
-    "Widevine DRM service and proprietary engine",
-    "OMX service and codec stack; Codec2 migration still needs end-to-end validation",
-    "SSG/QMI daemon ssgqmigd",
-    "remaining ARM32 ELF files and embedded APK libraries"
-  ]
+    "Camera provider and Qualcomm MSM8953 camera HAL remain ARM32 as a matched A207M hardware stack: camera.msm8953.so, sensor/ISP plugins, EEPROM modules, actuator and chromatix payload. Keep the active service and all dependencies together.",
+    "Widevine DRM and Samsung key provisioning remain the original A207M ARM32 pair. The MSM8953 J8 donor's 64-bit DRM 1.2/key-provisioning service uses a different Samsung HIDL package (`...widevine.keyprovisioning`) from this target's `...widevine.keyprov`; do not mix them.",
+    "OMX remains ARM32 until a product-built Codec2 service, matching VINTF/media XML and hardware playback/recording tests are complete.",
+    "Samsung SSG/QMI daemon ssgqmigd and the ConnectionSecurityService/SSGTelemetryService APK native libraries remain ARM32; available MSM8953 donor daemon is also ARM32.",
+    "All other ARM32 files are preserved in their original lib/ and bin/ locations unless a reviewed service replacement explicitly replaces an active process."
+  ],
+  "mode": "hybrid-arm64-arm32-vendor"
 }
