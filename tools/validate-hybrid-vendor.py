@@ -126,13 +126,17 @@ def validate_library_arch(directory, expected):
         relative = path.relative_to(root)
         if directory == "lib" and "modules" in relative.parts:
             continue
+        # Qualcomm RFSA ADSP skel/remoteproc payloads live under /vendor/lib
+        # for firmware RPC compatibility, but are not Bionic shared libraries
+        # loaded by a 32-bit process. Keep them out of the linker ABI test.
+        if directory == "lib" and relative.parts[:2] == ("rfsa", "adsp"):
+            continue
         info = elf(path)
         if info is None:
             continue
         total += 1
-        # These NFC firmware payloads and kernel modules are deliberately
-        # packaged under lib/ by the original A20M vendor layout; they are
-        # not 32-bit linker libraries.
+        # These NFC firmware payloads are deliberately packaged under lib/
+        # by the original A20M vendor layout; they are not linker libraries.
         if directory == "lib" and path.name in aarch64_firmware_in_lib and info == (2, 183):
             continue
         if info != expected:
