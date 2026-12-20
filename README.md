@@ -11,7 +11,7 @@ The reconstruct workflow builds a 960 MiB raw ext4 vendor image from the Git dum
 
 ## Android 17 AArch64 HAL integration
 
-The first service-replacement stage and image assembler are documented in [android17/README.md](android17/README.md). They build AArch64 audio, camera-provider and CAS service replacements from the actual Android product output, stage them over the matched A20M vendor baseline, and reconstruct an image. This is only the first ABI-migration stage: Widevine, OMX/Codec2 and SSG/QMI plus the remaining ELF32 payload still require device-matched resolution. The strict ABI gate remains authoritative.
+The first service-replacement stage and image assembler are documented in [android17/README.md](android17/README.md). They build AArch64 audio and CAS service replacements from the actual Android product output, stage them over the matched A20M vendor baseline, and reconstruct an image. The camera provider, Widevine DRM engine, OMX and SSG/QMI retain their original ARM32 binaries; the A207M Samsung Widevine key-provisioning service is already AArch64. CI validates the hybrid ABI boundary and architecture-aware symlinks rather than requiring the deletion of irreplaceable hardware components.
 
 ### Pronto WLAN bring-up follow-up
 
