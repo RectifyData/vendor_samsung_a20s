@@ -71,10 +71,21 @@ on early-init && property:ro.product.cpu.abilist64=*
 
 service boringssl_self_test64_vendor /vendor/bin/boringssl_self_test64
     setenv BORINGSSL_SELF_TEST_CREATE_FLAG true # Any nonempty value counts as true
-    reboot_on_failure reboot,boringssl-self-check-failed
     stdio_to_kmsg
 """
 require(read(p)==expected_rc,"BoringSSL init must start only the 64-bit self-test")
+
+# Self-tests must report failure without forcing a device reboot. Audit every
+# vendor init rc file, rather than only the BoringSSL file, so future self-test
+# services cannot silently reintroduce a reboot-on-failure action.
+for rc_path in sorted((ROOT/"etc/init").rglob("*.rc")):
+    relative = rc_path.relative_to(ROOT)
+    source = read(str(relative)).decode(errors="replace")
+    if re.search(r"self.?test|boringssl", str(relative), re.IGNORECASE) or re.search(
+        r"self.?test|boringssl", source, re.IGNORECASE
+    ):
+        require("reboot" not in source.lower(),
+                f"self-test init file must not contain reboot behavior: {relative}")
 p="build.prop"
 expected=original(p)
 for line in ["ro.config.media_sound=Media_preview_Touch_the_light.ogg\n","ro.config.ringtone_2=Atomic_Bell.ogg\n","ro.config.notification_sound_2=Signal.ogg\n","ro.config.pageboost.vramdisk.bootfile.enabled=true\n","ro.config.pageboost.io_prefetch.enabled=true\n","ro.config.pageboost.io_prefetch.level=3\n","ro.config.pageboost.active_launch.enabled=true\n","ro.config.pageboost.vramdisk.without_predict=true\n","vendor.hw.fm.init=0\n"]:
