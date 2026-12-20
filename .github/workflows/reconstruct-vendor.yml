@@ -96,7 +96,7 @@ jobs:
           cd artifacts
           sha256sum -c vendor.img.sha256
           test "$(stat -c %s vendor.img)" -eq 1006632960
-          sha256sum vendor.img vendor.img.json vendor-audit.json > SHA256SUMS
+          sha256sum vendor.img vendor.img.json vendor-audit.json vendor-hybrid-audit.json > SHA256SUMS
           sha256sum -c SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
@@ -119,5 +119,5 @@ jobs:
             # of failing because the commit-derived tag already exists.
             gh release upload "$release_tag" "${assets[@]}" --clobber
           else
-            gh release create "$release_tag" --target "$GITHUB_SHA" --prerelease --title "SM-A207M reconstructed ext4 vendor (experimental)" --notes "960 MiB raw ext4 hybrid-ABI vendor reconstructed from the matched Android 11 SM-A207M dump. ARM32 camera, Widevine/keyprov, OMX and SSG/QMI components are intentionally preserved where no verified A207M AArch64 replacement exists; the vendor advertises both ABIs. The Android 17 system image must include /system/bin/linker and the matching /system/lib ARM32 runtime. AOSP-built 64-bit audio/CAS replacements are staged separately only when a matching PRODUCT_OUT is supplied to the Android 17 overlay assembler. SELinux contexts and vendor fs_config overrides applied; other ownership/modes inferred from Android 11 defaults and Git. All files verified by read-only mount. Includes WLAN firmware search and early-boot Pronto loading, brightness ownership, and architecture-aware symlink inventory. A manual run can import and CRC-verify a Pronto module from an exact kernel release tag. Includes full ABI, vendor and symlink audit reports. Not stock-metadata-identical, not AVB signed, not boot tested; this image alone cannot add the required ARM32 system linker." "${assets[@]}"
+            gh release create "$release_tag" --target "$GITHUB_SHA" --prerelease --title "SM-A207M reconstructed ext4 vendor (experimental)" --notes "960 MiB raw ext4 hybrid-ABI vendor reconstructed from the matched Android 11 SM-A207M dump. ARM32 camera, Widevine DRM, OMX and SSG/QMI components are intentionally preserved; the A207M Samsung key-provisioning service is already AArch64 where no verified A207M AArch64 replacement exists; the vendor advertises both ABIs. The Android 17 system image must include /system/bin/linker and the matching /system/lib ARM32 runtime. AOSP-built 64-bit audio/CAS replacements are staged separately only when a matching PRODUCT_OUT is supplied to the Android 17 overlay assembler. SELinux contexts and vendor fs_config overrides applied; other ownership/modes inferred from Android 11 defaults and Git. All files verified by read-only mount. Includes WLAN firmware search and early-boot Pronto loading, brightness ownership, and architecture-aware symlink inventory. A manual run can import and CRC-verify a Pronto module from an exact kernel release tag. Includes full ABI, vendor and symlink audit reports. Not stock-metadata-identical, not AVB signed, not boot tested; this image alone cannot add the required ARM32 system linker." "${assets[@]}"
           fi
