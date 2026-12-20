@@ -1,0 +1,93 @@
+{
+  "schema": 1,
+  "mode": "hybrid-arm64-arm32-vendor",
+  "device": "SM-A207M",
+  "vendor_baseline": "Android 11 A207MUBS4CWF1",
+  "primary_abi": "arm64-v8a",
+  "preserved_legacy_abi": [
+    "armeabi-v7a",
+    "armeabi"
+  ],
+  "replace_with_aarch64_product_build": [
+    {
+      "id": "audio",
+      "binary": "bin/hw/android.hardware.audio.service",
+      "reason": "AOSP audio HAL service is built for AArch64 by the product's android_hardware_audio.run_64bit Soong setting; retain the device's existing 64-bit audio implementation libraries."
+    },
+    {
+      "id": "cas",
+      "binary": "bin/hw/android.hardware.cas@1.2-service",
+      "reason": "Build the product-specific CAS 1.2 service as AArch64; retain the existing vendor plugin payload."
+    }
+  ],
+  "preserve_arm32_services": [
+    {
+      "id": "camera",
+      "binary": "bin/hw/android.hardware.camera.provider@2.4-service",
+      "init": "etc/init/android.hardware.camera.provider@2.4-service.rc",
+      "declaration": "service vendor.camera-provider-2-4 /vendor/bin/hw/android.hardware.camera.provider@2.4-service",
+      "reason": "The A207M camera.msm8953.so, sensor/ISP modules, EEPROM plugins, chromatix profiles and actuator modules are an inseparable ARM32 hardware stack. No matching A207M AArch64 stack is verified."
+    },
+    {
+      "id": "widevine",
+      "binary": "bin/hw/android.hardware.drm@1.3-service.widevine",
+      "init": "etc/init/android.hardware.drm@1.3-service.widevine.rc",
+      "declaration": "service vendor.drm-widevine-hal-1-3 /vendor/bin/hw/android.hardware.drm@1.3-service.widevine",
+      "reason": "The Qualcomm MSM8953 donor exposes a different Widevine/key-provisioning HAL package and an older DRM service interface. Do not mix that service with the A207M keyprov interface without a matched, tested provisioning stack."
+    },
+    {
+      "id": "widevine-key-provisioning",
+      "binary": "bin/vendor.samsung.hardware.security.widevine.keyprov@1.0-service",
+      "init": "etc/init/vendor.samsung.hardware.security.widevine.keyprov@1.0-service.rc",
+      "declaration": "service vendor.wvkprov_server_hal /vendor/bin/vendor.samsung.hardware.security.widevine.keyprov@1.0-service",
+      "reason": "Preserve the A207M-specific Samsung key-provisioning service and its matching HIDL package."
+    },
+    {
+      "id": "omx",
+      "binary": "bin/hw/android.hardware.media.omx@1.0-service",
+      "init": "etc/init/android.hardware.media.omx@1.0-service.rc",
+      "declaration": "service vendor.media.omx /vendor/bin/hw/android.hardware.media.omx@1.0-service",
+      "reason": "Keep the known-working legacy OMX service while the Android 17 Codec2 service, vendor component store, codec XML and hardware playback/recording path are validated together."
+    },
+    {
+      "id": "ssg-qmi",
+      "binary": "bin/ssgqmigd",
+      "init": "etc/init/hw/init.qcom.rc",
+      "declaration": "service ssgqmigd /vendor/bin/ssgqmigd",
+      "reason": "The available MSM8953 donor also contains a 32-bit ssgqmigd. Keep the exact A207M daemon and its proprietary JNI clients rather than silently disabling Samsung security services."
+    }
+  ],
+  "preserve_embedded_arm32": [
+    {
+      "apk": "app/ConnectionSecurityService/ConnectionSecurityService.apk",
+      "count": 11
+    },
+    {
+      "apk": "app/SSGTelemetryService/SSGTelemetryService.apk",
+      "count": 6
+    }
+  ],
+  "system_runtime": {
+    "target_arch": "arm64",
+    "required_board_flags": [
+      "TARGET_SUPPORTS_64_BIT_APPS := true",
+      "TARGET_SUPPORTS_32_BIT_APPS := true"
+    ],
+    "required_interpreter": "/system/bin/linker",
+    "required_runtime": "/system/lib ARM32 bionic and matching vendor linker namespace",
+    "note": "A vendor image cannot provide /system/bin/linker. The Android 17 system image must be built with the matching 32-bit runtime or the preserved ARM32 vendor services will fail to execute."
+  },
+  "link_policy": {
+    "lib": "ARM32 objects and ARM32-local symlinks only",
+    "lib64": "AArch64 objects and AArch64-local symlinks only",
+    "cross_abi_symlinks": false,
+    "preserve_runtime_mount_symlinks": [
+      "/data",
+      "/mnt/vendor/persist",
+      "/vendor/firmware_mnt",
+      "/vendor/firmware-modem",
+      "/system"
+    ],
+    "module_alias": "lib/modules/wlan.ko -> /vendor/lib/modules/pronto_wlan.ko"
+  }
+}
