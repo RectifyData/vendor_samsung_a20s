@@ -43,8 +43,15 @@ def main():
             "product_binary", "product_rc", "service_name", "service_path",
         ):
             require(item.get(key), item["id"] + " lacks " + key)
-        expected_rc = "service " + item["service_name"] + " " + item["service_path"]
-        require(expected_rc, item["id"] + " has an empty service declaration")
+        expected_rc = "service " + item["service_name"] + " /vendor/" + item["legacy_binary"]
+        legacy_rc = (ROOT / item["legacy_rc"]).read_text(errors="replace").splitlines()
+        require(expected_rc in [line.strip() for line in legacy_rc],
+                item["id"] + " legacy init service does not match its recorded vendor executable")
+        expected_target = "/vendor/" + item["target_binary"]
+        require(item["service_path"] == expected_target,
+                item["id"] + " new init executable does not match its staged vendor path")
+        require(item["product_binary"].startswith("vendor/"),
+                item["id"] + " product output must be taken from PRODUCT_OUT/vendor")
 
     reconstruct = (ROOT / "tools/reconstruct-vendor.py").read_text()
     require("--source-tree" in reconstruct and "source_root/d" in reconstruct,
