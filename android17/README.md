@@ -11,7 +11,8 @@ The source vendor is the matched Android 11 SM-A207M A207MUBS4CWF1 payload. We k
 | Audio HAL service | AArch64 | Build the AOSP service with `android_hardware_audio.run_64bit=true`; keep the existing A20M 64-bit audio implementation libraries. |
 | CAS 1.2 service | AArch64 | Build the product-specific `android.hardware.cas@1.2-service_64` target and its matching init/VINTF files. |
 | Camera provider and camera HAL | ARM32 | Preserve the complete A207M camera provider, `camera.msm8953.so`, sensor/ISP/EEPROM modules, chromatix and actuator payload. |
-| Widevine and Samsung key provisioning | ARM32 | Preserve the matched A207M service, keyprov HIDL package and DRM engine. |
+| Widevine DRM service/engine | ARM32 | Preserve the A207M DRM service and 32-bit engine; its exact Samsung provisioning partner is device-specific. |
+| Samsung Widevine key-provisioning service | AArch64 | The original A207M keyprov executable is already ELF64/AArch64; keep its matching HIDL package and init file unchanged. |
 | OMX media service | ARM32 | Keep the existing service until the replacement Codec2 path is built and tested end-to-end. |
 | Samsung SSG/QMI | ARM32 | Preserve `ssgqmigd` and both Samsung privileged apps with their embedded native libraries. |
 | Remaining vendor blobs | Original ABI | Keep them untouched until an exact replacement is proven or a feature is deliberately retired. |
