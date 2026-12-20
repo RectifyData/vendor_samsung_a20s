@@ -8,6 +8,7 @@ on:
       - 'lib/modules/**'
       - 'tools/**'
       - 'docs/**'
+      - 'android17/**'
       - 'README.md'
       - '.github/workflows/android17-vendor-audit.yml'
   push:
@@ -36,8 +37,9 @@ jobs:
           fetch-depth: 0
       - name: Validate existing vendor baseline
         run: |
-          python3 -m py_compile tools/validate-source.py tools/audit-vendor.py tools/validate-android17-vendor.py tools/audit-elf-abis.py
+          python3 -m py_compile tools/validate-source.py tools/audit-vendor.py tools/validate-android17-vendor.py tools/audit-elf-abis.py tools/build-android17-vendor.py tools/validate-arm64-integration.py
           python3 tools/validate-source.py
+          python3 tools/validate-arm64-integration.py
       - name: Audit vendor payload and Android 17 readiness invariants
         run: |
           mkdir -p artifacts

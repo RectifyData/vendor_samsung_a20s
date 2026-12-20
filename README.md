@@ -9,6 +9,10 @@ The rest of this repository records the prior GSI bring-up edits: six redundant 
 The reconstruct workflow builds a 960 MiB raw ext4 vendor image from the Git dump, preserving known labels and fs_config overrides and inferring other metadata. Read-only mount and e2fsck verification are mandatory before publishing a prerelease. The image is experimental, not stock-metadata-identical, not AVB signed, and not boot tested. Back up vendor before any device testing. Verify partition capacity and decompress vendor.img.gz before use.
 
 
+## Android 17 AArch64 HAL integration
+
+The first service-replacement stage and image assembler are documented in [android17/README.md](android17/README.md). They build AArch64 audio, camera-provider and CAS service replacements from the actual Android product output, stage them over the matched A20M vendor baseline, and reconstruct an image. This is only the first ABI-migration stage: Widevine, OMX/Codec2 and SSG/QMI plus the remaining ELF32 payload still require device-matched resolution. The strict ABI gate remains authoritative.
+
 ### Pronto WLAN bring-up follow-up
 
 The vendor dump packages the WLAN calibration/NV files in

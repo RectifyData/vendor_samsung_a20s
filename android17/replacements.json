@@ -1,0 +1,47 @@
+{
+  "schema": 1,
+  "target": "samsung/a20sub/a20s (SM-A207M), Android 17, AArch64-only userspace",
+  "source_vendor": "Android 11 A207MUBS4CWF1 vendor baseline",
+  "services": [
+    {
+      "id": "audio",
+      "service_name": "vendor.audio-hal",
+      "service_path": "/vendor/bin/hw/android.hardware.audio.service",
+      "legacy_binary": "bin/hw/android.hardware.audio.service",
+      "legacy_rc": "etc/init/android.hardware.audio.service.rc",
+      "target_binary": "bin/hw/android.hardware.audio.service",
+      "target_rc": "etc/init/android.hardware.audio.service.rc",
+      "product_binary": "vendor/bin/hw/android.hardware.audio.service",
+      "product_rc": "vendor/etc/init/android.hardware.audio.service.rc",
+      "qcom_override_file": "etc/init/hw/init.qcom.rc"
+    },
+    {
+      "id": "camera",
+      "service_name": "vendor.camera-provider-2-4",
+      "service_path": "/vendor/bin/hw/android.hardware.camera.provider@2.4-service_64",
+      "legacy_binary": "bin/hw/android.hardware.camera.provider@2.4-service",
+      "legacy_rc": "etc/init/android.hardware.camera.provider@2.4-service.rc",
+      "target_binary": "bin/hw/android.hardware.camera.provider@2.4-service_64",
+      "target_rc": "etc/init/android.hardware.camera.provider@2.4-service_64.rc",
+      "product_binary": "vendor/bin/hw/android.hardware.camera.provider@2.4-service_64",
+      "product_rc": "vendor/etc/init/android.hardware.camera.provider@2.4-service_64.rc"
+    },
+    {
+      "id": "cas",
+      "service_name": "vendor.cas-hal-1-2",
+      "service_path": "/vendor/bin/hw/android.hardware.cas@1.2-service_64",
+      "legacy_binary": "bin/hw/android.hardware.cas@1.2-service",
+      "legacy_rc": "etc/init/android.hardware.cas@1.2-service.rc",
+      "target_binary": "bin/hw/android.hardware.cas@1.2-service_64",
+      "target_rc": "etc/init/android.hardware.cas@1.2-service_64.rc",
+      "product_binary": "vendor/bin/hw/android.hardware.cas@1.2-service_64",
+      "product_rc": "vendor/etc/init/android.hardware.cas@1.2-service_64.rc"
+    }
+  ],
+  "not_migrated_by_this_stage": [
+    "Widevine DRM service and proprietary engine",
+    "OMX service and codec stack; Codec2 migration still needs end-to-end validation",
+    "SSG/QMI daemon ssgqmigd",
+    "remaining ARM32 ELF files and embedded APK libraries"
+  ]
+}
