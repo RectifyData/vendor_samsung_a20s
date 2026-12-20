@@ -61,7 +61,7 @@ The hybrid validator rejects unresolved internal links and any cross-ABI symlink
 
 The old strict `--require-64-bit-only` gate is no longer the acceptance gate for this hybrid vendor. CI instead verifies:
 1. vendor ABI properties match the retained 32-bit and 64-bit payload;
-2. camera, Widevine/keyprov, OMX and SSG/QMI active service declarations still point to their original ELF32 binaries;
+2. camera, Widevine DRM, OMX and SSG/QMI active service declarations still point to their original ELF32 binaries; the A207M Widevine key-provisioning service remains ELF64;
 3. the two embedded Samsung APKs retain all 17 native ELF32 libraries;
 4. `lib/` contains ARM32 shared objects and `lib64/` contains AArch64 objects;
 5. internal symlinks resolve without crossing ABI directories;
