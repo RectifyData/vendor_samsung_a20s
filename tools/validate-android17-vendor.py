@@ -67,8 +67,9 @@ def main():
     abi_list = build.get("ro.vendor.product.cpu.abilist")
     abi32 = build.get("ro.vendor.product.cpu.abilist32", "")
     abi64 = build.get("ro.vendor.product.cpu.abilist64")
-    require(abi_list == "arm64-v8a" and not abi32 and abi64 == "arm64-v8a",
-            "vendor advertises only the supported AArch64 ABI")
+    require(abi_list == "arm64-v8a,armeabi-v7a,armeabi"
+            and abi32 == "armeabi-v7a,armeabi" and abi64 == "arm64-v8a",
+            "vendor advertises both ABI widths required by preserved AArch64 and ARM32 vendor components")
     boringssl_rc = read("etc/init/boringssl_self_test.rc")
     boringssl64 = read("bin/boringssl_self_test64", binary=True)
     require("boringssl_self_test32" not in boringssl_rc
@@ -235,6 +236,8 @@ def main():
         "warnings": warnings,
         "errors": errors,
         "runtime_validation_required": [
+            "Build Android 17 with TARGET_ARCH=arm64, TARGET_SUPPORTS_64_BIT_APPS=true and TARGET_SUPPORTS_32_BIT_APPS=true so /system/bin/linker and the matching /system/lib ARM32 bionic runtime exist for preserved 32-bit vendor services.",
+            "Verify /system/bin/linker, the 32-bit system library set and vendor linker namespaces on the final GSI; vendor ABI properties alone do not provide the 32-bit runtime.",
             "Boot the exact Android 17 GSI with the matching boot image and kernel on SM-A207M.",
             "Verify SELinux stays enforcing and inspect AVC denials, especially vendor property access and executable labels.",
             "Verify VINTF framework/device compatibility and that each declared HAL actually registers.",
