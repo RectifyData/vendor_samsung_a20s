@@ -8,20 +8,28 @@ described or flashed as an Android 17-ready vendor image.
 
 The Android 11 A207M vendor baseline contains vendor service executables that
 cannot run on a system image which has no 32-bit linker. This stage replaces
-three service executables with AArch64 binaries built by the matching Android
+two service executables with AArch64 binaries built by the matching Android
 product build:
 
 | Service | AOSP build selection | Replacement |
 | --- | --- | --- |
 | Audio HAL service | android_hardware_audio run_64bit=true | android.hardware.audio.service (same installed path) |
-| Camera provider | android.hardware.camera.provider@2.4-service_64 | explicit AArch64 _64 variant |
 | CAS 1.2 | device patch adds android.hardware.cas@1.2-service_64 | explicit AArch64 _64 variant |
 
-The camera module already has an upstream 64-bit target and init file. The
-audio module has an upstream Soong configuration switch that selects
+The audio module has an upstream Soong configuration switch that selects
 64-bit compilation. AOSP's CAS 1.2 defaults still use prefer32, so this
 project adds a separate 64-bit module rather than changing the default for
 every Android product.
+
+The camera provider is deliberately not switched yet. Although AOSP exposes a
+64-bit provider service target and this dump includes a 64-bit generic provider
+implementation, the device-specific /vendor/lib/hw/camera.msm8953.so, the
+libmmcamera_* sensor/ISP modules, and the large set of camera chromatix and
+actuator plugins are ARM32-only in this A207M payload. A 64-bit service process
+cannot load those 32-bit libraries. The camera provider and its complete
+hardware plugin chain must be rebuilt or sourced as exact A207M AArch64
+components before the 32-bit service can be retired. No A207F or other-device
+camera blobs are substituted.
 
 A device-product make fragment is supplied at a20s-android17.mk. The CAS
 patch is at patches/hardware_interfaces_cas_arm64.patch.
@@ -37,8 +45,6 @@ patch is at patches/hardware_interfaces_cas_arm64.patch.
 4. Build the product so that the following files exist under PRODUCT_OUT:
    - vendor/bin/hw/android.hardware.audio.service
    - vendor/etc/init/android.hardware.audio.service.rc
-   - vendor/bin/hw/android.hardware.camera.provider@2.4-service_64
-   - vendor/etc/init/android.hardware.camera.provider@2.4-service_64.rc
    - vendor/bin/hw/android.hardware.cas@1.2-service_64
    - vendor/etc/init/android.hardware.cas@1.2-service_64.rc
 
@@ -60,7 +66,7 @@ python3 tools/build-android17-vendor.py \
 ~~~
 
 The assembler copies the tracked vendor baseline into a temporary staging
-tree, replaces only the three mapped service binaries and init definitions,
+tree, replaces only the two mapped service binaries and init definitions,
 then invokes reconstruct-vendor.py using that staged root. The tracked stock
 vendor payload is not edited in place. A sidecar JSON records the exact input
 hashes and build state.
@@ -68,8 +74,8 @@ hashes and build state.
 The audio service path is unchanged. The device init.qcom.rc override is
 preserved, so the Samsung/Qualcomm-specific groups and restart behavior remain
 in effect while the module binary comes from the Android 17 AArch64 build.
-The old camera and CAS service definitions are removed from the staged tree;
-their _64 module init files are copied from PRODUCT_OUT. The CAS service's
+The old CAS service definition is removed from the staged tree and its _64
+module init file is copied from PRODUCT_OUT. The CAS service's
 generated VINTF fragment is copied and checked for
 android.hardware.cas@1.2::IMediaCasService/default, so init registration and
 VINTF declaration remain in sync.
@@ -78,10 +84,14 @@ VINTF declaration remain in sync.
 
 The strict ABI report for this vendor baseline still identifies 1,346 ARM32
 ELF objects, including embedded native libraries. This first stage only
-replaces audio, camera-provider and CAS service processes.
+replaces the audio and CAS service processes.
 
 Still unresolved and intentionally not deleted or substituted:
 
+- Camera: the A207M camera provider process, camera.msm8953.so, Qualcomm camera
+  sensor/ISP plugins, chromatix profiles and actuator libraries have to be
+  migrated together. The generic AOSP provider executable by itself is
+  insufficient; it is intentionally left on the existing implementation.
 - Widevine DRM: requires the matching A207M AArch64 DRM service and compatible
   proprietary engine/key-provisioning dependencies. The A207F Android 10
   donor tree is not a drop-in substitute for the A207M Android 11 vendor.
@@ -103,7 +113,7 @@ strict AArch64-only ABI gate failing until the whole staged payload passes.
 
 ## Acceptance criteria
 
-- The three replacement service executables pass the ELF64/AArch64 check.
+- The two replacement service executables pass the ELF64/AArch64 check.
 - Their init service names and executable paths match the manifest.
 - The image reconstructs, passes e2fsck and read-only mount verification.
 - The complete staged tree passes the strict ELF audit after the remaining

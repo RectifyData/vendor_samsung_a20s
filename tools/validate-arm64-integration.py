@@ -18,7 +18,6 @@ def main():
             "Audio HAL must be explicitly built as 64-bit")
     for module in (
         "android.hardware.audio.service",
-        "android.hardware.camera.provider@2.4-service_64",
         "android.hardware.cas@1.2-service_64",
     ):
         require(module in make, "Missing product module: " + module)
@@ -35,8 +34,8 @@ def main():
     manifest = json.loads((ROOT / "android17/replacements.json").read_text())
     require(manifest.get("schema") == 1, "Invalid replacement manifest schema")
     services = manifest.get("services", [])
-    require({item["id"] for item in services} == {"audio", "camera", "cas"},
-            "Replacement manifest must describe audio, camera and CAS")
+    require({item["id"] for item in services} == {"audio", "cas"},
+            "Replacement manifest must describe audio and CAS")
     for item in services:
         for key in (
             "legacy_binary", "legacy_rc", "target_binary", "target_rc",
@@ -70,7 +69,7 @@ def main():
         require(token in builder, "Vendor assembler is missing safety check: " + token)
 
     documentation = (ROOT / "android17/README.md").read_text()
-    for unresolved in ("Widevine DRM", "OMX/Codec2", "SSG/QMI", "1,346 ARM32"):
+    for unresolved in ("Camera", "camera.msm8953.so", "Widevine DRM", "OMX/Codec2", "SSG/QMI", "1,346 ARM32"):
         require(unresolved in documentation,
                 "Documentation must preserve the unresolved blocker: " + unresolved)
 

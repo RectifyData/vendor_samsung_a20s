@@ -10,5 +10,4 @@ SOONG_CONFIG_android_hardware_audio_run_64bit := true
 
 PRODUCT_PACKAGES += \
     android.hardware.audio.service \
-    android.hardware.camera.provider@2.4-service_64 \
     android.hardware.cas@1.2-service_64

@@ -16,17 +16,6 @@
       "qcom_override_file": "etc/init/hw/init.qcom.rc"
     },
     {
-      "id": "camera",
-      "service_name": "vendor.camera-provider-2-4",
-      "service_path": "/vendor/bin/hw/android.hardware.camera.provider@2.4-service_64",
-      "legacy_binary": "bin/hw/android.hardware.camera.provider@2.4-service",
-      "legacy_rc": "etc/init/android.hardware.camera.provider@2.4-service.rc",
-      "target_binary": "bin/hw/android.hardware.camera.provider@2.4-service_64",
-      "target_rc": "etc/init/android.hardware.camera.provider@2.4-service_64.rc",
-      "product_binary": "vendor/bin/hw/android.hardware.camera.provider@2.4-service_64",
-      "product_rc": "vendor/etc/init/android.hardware.camera.provider@2.4-service_64.rc"
-    },
-    {
       "id": "cas",
       "service_name": "vendor.cas-hal-1-2",
       "service_path": "/vendor/bin/hw/android.hardware.cas@1.2-service_64",
@@ -41,6 +30,7 @@
     }
   ],
   "not_migrated_by_this_stage": [
+    "Camera provider and Qualcomm MSM8953 camera HAL: camera.msm8953.so, libmmcamera sensor/ISP plugins, actuator and chromatix modules remain ARM32; the generic 64-bit provider alone is not a working camera stack",
     "Widevine DRM service and proprietary engine",
     "OMX service and codec stack; Codec2 migration still needs end-to-end validation",
     "SSG/QMI daemon ssgqmigd",

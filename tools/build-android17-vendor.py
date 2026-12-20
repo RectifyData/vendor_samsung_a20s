@@ -179,8 +179,8 @@ def main():
             "PRODUCT_OUT/vendor is missing; build the A20s vendor modules first")
     manifest = json.loads(MANIFEST.read_text())
     require(manifest.get("schema") == 1, "Unsupported service replacement manifest schema")
-    require({x.get("id") for x in manifest.get("services", [])} == {"audio", "camera", "cas"},
-            "The first migration stage must contain exactly audio, camera and CAS")
+    require({x.get("id") for x in manifest.get("services", [])} == {"audio", "cas"},
+            "The first migration stage must contain exactly audio and CAS")
 
     output = args.output.resolve()
     require(not output.exists(), "Output already exists: " + str(output))
