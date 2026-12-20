@@ -43,7 +43,7 @@ A vendor partition cannot provide the system interpreter named by a 32-bit ELF's
 - 32-bit vendor linker namespaces and compatible VNDK dependencies,
 - AArch64 linker/runtime in parallel.
 
-Include `android17/a20s-android17-boardconfig.mk` from the A20s BoardConfig after selecting `TARGET_ARCH := arm64`. It enables both `TARGET_SUPPORTS_64_BIT_APPS` and `TARGET_SUPPORTS_32_BIT_APPS`. A GSI containing only `linker64` cannot run the preserved camera, Widevine/keyprov, OMX or SSG/QMI processes. The vendor ABI properties now advertise the two architectures honestly.
+Include `android17/a20s-android17-boardconfig.mk` from the A20s BoardConfig after selecting `TARGET_ARCH := arm64`. It enables both `TARGET_SUPPORTS_64_BIT_APPS` and `TARGET_SUPPORTS_32_BIT_APPS`. A GSI containing only `linker64` cannot run the preserved camera, Widevine DRM, OMX or SSG/QMI processes; the Samsung key-provisioning process is already AArch64. The vendor ABI properties now advertise the two architectures honestly.
 
 ## Link and path integrity
 
