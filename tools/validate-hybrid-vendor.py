@@ -55,13 +55,13 @@ def verify_preserved_service(item):
 def mapped_symlink_target(link_path, raw_target, external_prefixes):
     """Resolve a link inside the vendor namespace without following host paths."""
     if raw_target.startswith("/"):
+        if any(raw_target == p or raw_target.startswith(p.rstrip("/") + "/")
+               for p in external_prefixes):
+            return None, True
         for prefix in ("/vendor/", "/system/vendor/"):
             if raw_target.startswith(prefix):
                 suffix = raw_target[len(prefix):]
                 return pathlib.PurePosixPath(posixpath.normpath(suffix)), False
-        if any(raw_target == p or raw_target.startswith(p.rstrip("/") + "/")
-               for p in external_prefixes):
-            return None, True
         # /system is provided by the Android system image, not this vendor tree.
         if raw_target == "/system" or raw_target.startswith("/system/"):
             return None, True
