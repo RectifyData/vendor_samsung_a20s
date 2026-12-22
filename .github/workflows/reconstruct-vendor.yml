@@ -7,10 +7,10 @@ on:
         required: false
         type: string
   pull_request:
-    paths: ['build.prop', 'etc/**', 'ueventd.rc', 'bin/**', 'lib/**', 'lib64/**', 'android17/**', 'tools/reconstruct-vendor.py', 'tools/validate-source.py', 'tools/validate-hybrid-vendor.py', 'tools/audit-vendor.py', 'tools/pronto-release-tag.txt', 'README.md', 'docs/**']
+    paths: ['build.prop', 'etc/**', 'firmware/wlan/**', 'ueventd.rc', 'bin/**', 'lib/**', 'lib64/**', 'android17/**', 'tools/reconstruct-vendor.py', 'tools/validate-source.py', 'tools/validate-hybrid-vendor.py', 'tools/audit-vendor.py', 'tools/pronto-release-tag.txt', 'README.md', 'docs/**']
   push:
     branches: [main, fix/pronto-wlan-module-abi, rewrite/a20s-android17-vendor]
-    paths: ['build.prop', 'etc/**', 'ueventd.rc', 'bin/**', 'lib/**', 'lib64/**', 'android17/**', 'tools/reconstruct-vendor.py', 'tools/validate-source.py', 'tools/validate-hybrid-vendor.py', 'tools/audit-vendor.py', 'tools/pronto-release-tag.txt', 'README.md', 'docs/**']
+    paths: ['build.prop', 'etc/**', 'firmware/wlan/**', 'ueventd.rc', 'bin/**', 'lib/**', 'lib64/**', 'android17/**', 'tools/reconstruct-vendor.py', 'tools/validate-source.py', 'tools/validate-hybrid-vendor.py', 'tools/audit-vendor.py', 'tools/pronto-release-tag.txt', 'README.md', 'docs/**']
 permissions:
   contents: write
 
@@ -29,7 +29,7 @@ jobs:
       - name: Install image tools
         run: sudo apt-get update -qq && sudo apt-get install -y e2fsprogs util-linux libselinux1 kmod
       - name: Install kernel-matched Pronto WLAN module
-        if: github.event_name == 'workflow_dispatch' || github.event_name == 'push'
+        if: github.event_name == 'workflow_dispatch' || github.event_name == 'push' || github.event_name == 'pull_request'
         env:
           PRONTO_RELEASE_TAG_INPUT: ${{ github.event.inputs.kernel_release_tag || '' }}
         run: |
@@ -39,8 +39,8 @@ jobs:
             PRONTO_RELEASE_TAG="$(tr -d '[:space:]' < tools/pronto-release-tag.txt)"
           fi
           if [[ -z "$PRONTO_RELEASE_TAG" ]]; then
-            echo "No Pronto release tag selected; retaining the existing vendor module."
-            exit 0
+            echo "ERROR: no kernel-matched Pronto release tag is configured; refusing to package an unverified module." >&2
+            exit 1
           fi
           [[ "$PRONTO_RELEASE_TAG" =~ ^[A-Za-z0-9._-]+$ ]] || {
             echo "Invalid kernel release tag: $PRONTO_RELEASE_TAG" >&2
@@ -87,7 +87,8 @@ jobs:
         run: |
           mkdir -p artifacts
           python3 tools/validate-source.py
-          python3 -m py_compile tools/reconstruct-vendor.py tools/validate-source.py tools/validate-hybrid-vendor.py tools/audit-vendor.py
+          python3 tools/validate-wifi-runtime.py
+          python3 -m py_compile tools/reconstruct-vendor.py tools/validate-source.py tools/validate-hybrid-vendor.py tools/audit-vendor.py tools/validate-wifi-runtime.py
           python3 tools/validate-hybrid-vendor.py --output artifacts/vendor-hybrid-audit.json
           python3 tools/audit-vendor.py artifacts/vendor-audit.json
       - name: Reconstruct and verify every inode

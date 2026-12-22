@@ -52,7 +52,7 @@ require(expected.count(old)==1,"unexpected stock dm read-ahead rule")
 require(read(p)==expected.replace(old,b"",1),"unreviewed vendor file context edits")
 removed={"etc/selinux/"+n for n in ("precompiled_sepolicy","precompiled_sepolicy.plat_sepolicy_and_mapping.sha256","precompiled_sepolicy.product_sepolicy_and_mapping.sha256","precompiled_sepolicy.system_ext_sepolicy_and_mapping.sha256")}
 for p in removed: require(not (ROOT/p).exists(),"stale policy cache "+p)
-allowed=removed|{"build.prop","bin/boringssl_self_test32","etc/init/boringssl_self_test.rc","etc/init/emservice.rc","etc/init/init.vendor.rilchip.rc","etc/selinux/vendor_file_contexts","etc/selinux/vendor_sepolicy.cil","etc/selinux/vendor_property_contexts","ueventd.rc","etc/fstab.qcom","etc/init/hw/init.qcom.rc","etc/init/hw/init.target.rc","etc/init/wifi.rc","etc/init/wifi_netfix.rc","etc/init/android.hardware.gatekeeper@1.0-service-qti.rc","lib/modules/wlan.ko","lib/modules/pronto_wlan.ko","docs/64bit-only-migration.md","docs/arm64-only-migration-blockers.md"}
+allowed=removed|{"build.prop","bin/boringssl_self_test32","etc/init/boringssl_self_test.rc","etc/init/emservice.rc","etc/init/init.vendor.rilchip.rc","etc/selinux/vendor_file_contexts","etc/selinux/vendor_sepolicy.cil","etc/selinux/vendor_property_contexts","ueventd.rc","etc/fstab.qcom","etc/init/hw/init.qcom.rc","etc/init/hw/init.target.rc","etc/init/wifi.rc","etc/init/wifi_netfix.rc","etc/init/android.hardware.gatekeeper@1.0-service-qti.rc","lib/modules/wlan.ko","lib/modules/pronto_wlan.ko","etc/wifi/WCNSS_qcom_cfg.ini","firmware/wlan/prima/WCNSS_qcom_cfg.ini","docs/64bit-only-migration.md","docs/arm64-only-migration-blockers.md"}
 changed=set(git("diff","--name-only",BASE).decode().splitlines())
 changed_payload={p for p in changed if not p.startswith((".github/","tools/","android17/")) and p!="README.md"}
 # A manual kernel-release import replaces this binary at workflow runtime; a
@@ -145,6 +145,9 @@ for line in read("lib/modules/modules.dep").decode().splitlines():
         require(entry.startswith("/vendor/lib/modules/") and (ROOT/entry[len("/vendor/"):]).is_file(),"missing module dependency "+entry)
 p="etc/init/hw/init.target.rc"
 expected=original(p)
+carrier_import=b"import init.carrier.rc\n"
+require(expected.count(carrier_import)==1,"unexpected stock carrier init import")
+expected=expected.replace(carrier_import,b"# Optional carrier-specific init fragment is not included in this vendor payload.\n",1)
 for command in ["    mkdir /firmware 0771 system system","    mkdir /system 0777 root root","    mkdir /bt_firmware 0771 system system","    mkdir /dsp 0771 media media"]:
     line=(command+"\n").encode()
     require(expected.count(line)==1,"unexpected legacy root mkdir "+command)

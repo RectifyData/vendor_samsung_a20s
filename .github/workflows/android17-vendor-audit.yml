@@ -4,6 +4,7 @@ on:
     paths:
       - 'build.prop'
       - 'etc/**'
+      - 'firmware/wlan/**'
       - 'bin/**'
       - 'lib/**'
       - 'lib64/**'
@@ -18,6 +19,7 @@ on:
     paths:
       - 'build.prop'
       - 'etc/**'
+      - 'firmware/wlan/**'
       - 'bin/**'
       - 'lib/**'
       - 'lib64/**'
@@ -42,8 +44,9 @@ jobs:
           fetch-depth: 0
       - name: Validate vendor baseline and integration manifests
         run: |
-          python3 -m py_compile tools/validate-source.py tools/audit-vendor.py tools/validate-android17-vendor.py tools/audit-elf-abis.py tools/build-android17-vendor.py tools/validate-arm64-integration.py tools/validate-hybrid-vendor.py
+          python3 -m py_compile tools/validate-source.py tools/audit-vendor.py tools/validate-android17-vendor.py tools/audit-elf-abis.py tools/build-android17-vendor.py tools/validate-arm64-integration.py tools/validate-hybrid-vendor.py tools/validate-wifi-runtime.py
           python3 tools/validate-source.py
+          python3 tools/validate-wifi-runtime.py
           python3 tools/validate-arm64-integration.py
       - name: Audit vendor payload and hybrid ABI invariants
         run: |

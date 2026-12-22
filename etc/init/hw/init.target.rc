@@ -27,7 +27,7 @@
 #
 #
 
-import init.carrier.rc
+# Optional carrier-specific init fragment is not included in this vendor payload.
 import /vendor/etc/init/hw/init.samsung.rc
 # GSI product identity is not the vendor hardware identity.
 # The stock init.a20s.rc only starts Samsung system-side sswap/pageboostd;
