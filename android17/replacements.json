@@ -1,0 +1,46 @@
+{
+  "schema": 1,
+  "mode": "hybrid-arm64-arm32-vendor",
+  "target": "samsung/a20sub/a20s (SM-A207M), Android 17, hybrid AArch64 + ARM32 vendor",
+  "source_vendor": "Android 11 A207MUBS4CWF1 vendor baseline",
+  "services": [
+    {
+      "id": "audio",
+      "service_name": "vendor.audio-hal",
+      "service_path": "/vendor/bin/hw/android.hardware.audio.service",
+      "legacy_binary": "bin/hw/android.hardware.audio.service",
+      "legacy_rc": "etc/init/android.hardware.audio.service.rc",
+      "target_binary": "bin/hw/android.hardware.audio.service",
+      "target_rc": "etc/init/android.hardware.audio.service.rc",
+      "product_binary": "vendor/bin/hw/android.hardware.audio.service",
+      "product_rc": "vendor/etc/init/android.hardware.audio.service.rc",
+      "qcom_override_file": "etc/init/hw/init.qcom.rc"
+    },
+    {
+      "id": "cas",
+      "service_name": "vendor.cas-hal-1-2",
+      "service_path": "/vendor/bin/hw/android.hardware.cas@1.2-service_64",
+      "legacy_binary": "bin/hw/android.hardware.cas@1.2-service",
+      "legacy_rc": "etc/init/android.hardware.cas@1.2-service.rc",
+      "target_binary": "bin/hw/android.hardware.cas@1.2-service_64",
+      "target_rc": "etc/init/android.hardware.cas@1.2-service_64.rc",
+      "product_binary": "vendor/bin/hw/android.hardware.cas@1.2-service_64",
+      "product_rc": "vendor/etc/init/android.hardware.cas@1.2-service_64.rc",
+      "product_vintf": "vendor/etc/vintf/manifest/android.hardware.cas@1.2-service.xml",
+      "target_vintf": "etc/vintf/manifest/android.hardware.cas@1.2-service.xml"
+    }
+  ],
+  "preserved_arm32_services": [
+    "camera provider and its A207M camera.msm8953.so, sensor/ISP, EEPROM, chromatix and actuator chain",
+    "A207M Widevine DRM service and matching Samsung keyprov service/HIDL package",
+    "legacy OMX service until Codec2 is proven on hardware",
+    "Samsung ssgqmigd and the two SSG-related APKs with their embedded native libraries"
+  ],
+  "not_migrated_by_this_stage": [
+    "Camera provider and Qualcomm MSM8953 camera HAL remain ARM32 as a matched A207M hardware stack: camera.msm8953.so, sensor/ISP plugins, EEPROM modules, actuator and chromatix payload. Keep the active service and all dependencies together.",
+    "Widevine DRM and Samsung key provisioning remain the original A207M ARM32 pair. The MSM8953 J8 donor's 64-bit DRM 1.2/key-provisioning service uses a different Samsung HIDL package (widevine.keyprovisioning) from this target's widevine.keyprov; do not mix them.",
+    "OMX remains ARM32 until a product-built Codec2 service, matching VINTF/media XML and hardware playback/recording tests are complete.",
+    "Samsung SSG/QMI daemon ssgqmigd and the ConnectionSecurityService/SSGTelemetryService APK native libraries remain ARM32; available MSM8953 donor daemon is also ARM32.",
+    "All other ARM32 files remain in their original architecture-specific locations until an exact replacement is built or a feature-retirement decision is reviewed."
+  ]
+}

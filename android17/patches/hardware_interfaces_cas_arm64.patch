@@ -1,0 +1,34 @@
+diff --git a/cas/1.2/default/Android.bp b/cas/1.2/default/Android.bp
+index 5bc8bad..a20s64b 100644
+--- a/cas/1.2/default/Android.bp
++++ b/cas/1.2/default/Android.bp
+@@ -54,6 +54,15 @@ cc_binary {
+     overrides: ["com.android.hardware.cas"],
+ }
+ 
++// A20s Android 17 arm64-only service variant. Keep the stock target intact
++// for other products; the device product selects this 64-bit-only module.
++cc_binary {
++    name: "android.hardware.cas@1.2-service_64",
++    vintf_fragments: ["android.hardware.cas@1.2-service.xml"],
++    defaults: ["cas_service_defaults@1.2"],
++    init_rc: ["android.hardware.cas@1.2-service_64.rc"],
++    overrides: ["android.hardware.cas@1.2-service", "com.android.hardware.cas"],
++    compile_multilib: "64",
++}
++
+ cc_binary {
+     name: "android.hardware.cas@1.2-service-lazy",
+     vintf_fragments: ["android.hardware.cas@1.2-service-lazy.xml"],
+diff --git a/cas/1.2/default/android.hardware.cas@1.2-service_64.rc b/cas/1.2/default/android.hardware.cas@1.2-service_64.rc
+new file mode 100644
+index 0000000..a20s64c
+--- /dev/null
++++ b/cas/1.2/default/android.hardware.cas@1.2-service_64.rc
+@@ -0,0 +1,6 @@
++service vendor.cas-hal-1-2 /vendor/bin/hw/android.hardware.cas@1.2-service_64
++    class hal
++    user media
++    group mediadrm drmrpc
++    ioprio rt 4
++    writepid /dev/cpuset/foreground/tasks

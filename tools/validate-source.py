@@ -52,9 +52,9 @@ require(expected.count(old)==1,"unexpected stock dm read-ahead rule")
 require(read(p)==expected.replace(old,b"",1),"unreviewed vendor file context edits")
 removed={"etc/selinux/"+n for n in ("precompiled_sepolicy","precompiled_sepolicy.plat_sepolicy_and_mapping.sha256","precompiled_sepolicy.product_sepolicy_and_mapping.sha256","precompiled_sepolicy.system_ext_sepolicy_and_mapping.sha256")}
 for p in removed: require(not (ROOT/p).exists(),"stale policy cache "+p)
-allowed=removed|{"build.prop","bin/boringssl_self_test32","etc/init/boringssl_self_test.rc","etc/init/emservice.rc","etc/init/init.vendor.rilchip.rc","etc/selinux/vendor_file_contexts","etc/selinux/vendor_sepolicy.cil","etc/selinux/vendor_property_contexts","ueventd.rc","etc/fstab.qcom","etc/init/hw/init.qcom.rc","etc/init/hw/init.target.rc","etc/init/wifi.rc","etc/init/wifi_netfix.rc","etc/init/android.hardware.gatekeeper@1.0-service-qti.rc","lib/modules/wlan.ko","lib/modules/pronto_wlan.ko","docs/64bit-only-migration.md"}
+allowed=removed|{"build.prop","bin/boringssl_self_test32","etc/init/boringssl_self_test.rc","etc/init/emservice.rc","etc/init/init.vendor.rilchip.rc","etc/selinux/vendor_file_contexts","etc/selinux/vendor_sepolicy.cil","etc/selinux/vendor_property_contexts","ueventd.rc","etc/fstab.qcom","etc/init/hw/init.qcom.rc","etc/init/hw/init.target.rc","etc/init/wifi.rc","etc/init/wifi_netfix.rc","etc/init/android.hardware.gatekeeper@1.0-service-qti.rc","lib/modules/wlan.ko","lib/modules/pronto_wlan.ko","etc/wifi/WCNSS_qcom_cfg.ini","firmware/wlan/prima/WCNSS_qcom_cfg.ini","docs/64bit-only-migration.md","docs/arm64-only-migration-blockers.md"}
 changed=set(git("diff","--name-only",BASE).decode().splitlines())
-changed_payload={p for p in changed if not p.startswith((".github/","tools/")) and p!="README.md"}
+changed_payload={p for p in changed if not p.startswith((".github/","tools/","android17/")) and p!="README.md"}
 # A manual kernel-release import replaces this binary at workflow runtime; a
 # normal source push intentionally keeps the donor blob untouched.
 optional={"lib/modules/pronto_wlan.ko"}
@@ -71,20 +71,29 @@ on early-init && property:ro.product.cpu.abilist64=*
 
 service boringssl_self_test64_vendor /vendor/bin/boringssl_self_test64
     setenv BORINGSSL_SELF_TEST_CREATE_FLAG true # Any nonempty value counts as true
-    reboot_on_failure reboot,boringssl-self-check-failed
     stdio_to_kmsg
 """
 require(read(p)==expected_rc,"BoringSSL init must start only the 64-bit self-test")
+
+# Self-tests must report failure without forcing a device reboot. Audit every
+# vendor init rc file, rather than only the BoringSSL file, so future self-test
+# services cannot silently reintroduce a reboot-on-failure action.
+for rc_path in sorted((ROOT/"etc/init").rglob("*.rc")):
+    relative = rc_path.relative_to(ROOT)
+    source = read(str(relative)).decode(errors="replace")
+    if re.search(r"self.?test|boringssl", str(relative), re.IGNORECASE) or re.search(
+        r"self.?test|boringssl", source, re.IGNORECASE
+    ):
+        require("reboot" not in source.lower(),
+                f"self-test init file must not contain reboot behavior: {relative}")
 p="build.prop"
 expected=original(p)
 for line in ["ro.config.media_sound=Media_preview_Touch_the_light.ogg\n","ro.config.ringtone_2=Atomic_Bell.ogg\n","ro.config.notification_sound_2=Signal.ogg\n","ro.config.pageboost.vramdisk.bootfile.enabled=true\n","ro.config.pageboost.io_prefetch.enabled=true\n","ro.config.pageboost.io_prefetch.level=3\n","ro.config.pageboost.active_launch.enabled=true\n","ro.config.pageboost.vramdisk.without_predict=true\n","vendor.hw.fm.init=0\n"]:
     b=line.encode()
     require(expected.count(b)==1,"unexpected stock legacy property: "+line)
     expected=expected.replace(b,b"",1)
-abi_old=b"ro.vendor.product.cpu.abilist=arm64-v8a,armeabi-v7a,armeabi\nro.vendor.product.cpu.abilist32=armeabi-v7a,armeabi\nro.vendor.product.cpu.abilist64=arm64-v8a\n"
-abi_new=b"ro.vendor.product.cpu.abilist=arm64-v8a\nro.vendor.product.cpu.abilist64=arm64-v8a\n"
-require(expected.count(abi_old)==1,"unexpected vendor ABI baseline")
-expected=expected.replace(abi_old,abi_new,1)
+abi_hybrid=b"ro.vendor.product.cpu.abilist=arm64-v8a,armeabi-v7a,armeabi\nro.vendor.product.cpu.abilist32=armeabi-v7a,armeabi\nro.vendor.product.cpu.abilist64=arm64-v8a\n"
+require(expected.count(abi_hybrid)==1,"unexpected vendor ABI baseline")
 expected=expected.replace(b"persist.vendor.radio.enableadvancedscan=false\n",
                           b"persist.vendor.radio.enableadvancedscan=false\nvendor.display.lcd_density=280\n",1)
 require(read(p)==expected,"unreviewed build.prop changes")
@@ -125,6 +134,15 @@ require(read(p).count(old)==1,"unexpected supplicant 1.3 service registration")
 anchor=b"    interface android.hardware.wifi.supplicant@1.1::ISupplicant default\n"
 require(expected.count(anchor)==1,"missing supplicant 1.1 service registration")
 expected=expected.replace(anchor,anchor+old,1)
+duplicate_time_daemon=b"""service time_daemon /vendor/bin/time_daemon
+    class main
+    user system
+    group system
+    capabilities SYS_TIME
+
+"""
+require(expected.count(duplicate_time_daemon)==1,"unexpected qcom time_daemon declaration")
+expected=expected.replace(duplicate_time_daemon,b"# time_daemon is defined in the dedicated etc/init/init.time_daemon.rc.\n\n",1)
 require(read(p)==expected,"unexpected qcom init changes")
 require((ROOT/"lib/modules/wlan.ko").is_symlink() and
         (ROOT/"lib/modules/wlan.ko").readlink()==pathlib.Path("/vendor/lib/modules/pronto_wlan.ko"),
@@ -136,10 +154,30 @@ for line in read("lib/modules/modules.dep").decode().splitlines():
         require(entry.startswith("/vendor/lib/modules/") and (ROOT/entry[len("/vendor/"):]).is_file(),"missing module dependency "+entry)
 p="etc/init/hw/init.target.rc"
 expected=original(p)
+carrier_import=b"import init.carrier.rc\n"
+require(expected.count(carrier_import)==1,"unexpected stock carrier init import")
+expected=expected.replace(carrier_import,b"# Optional carrier-specific init fragment is not included in this vendor payload.\n",1)
 for command in ["    mkdir /firmware 0771 system system","    mkdir /system 0777 root root","    mkdir /bt_firmware 0771 system system","    mkdir /dsp 0771 media media"]:
     line=(command+"\n").encode()
     require(expected.count(line)==1,"unexpected legacy root mkdir "+command)
     expected=expected.replace(line,b"",1)
+stale_thermal_time=b"""service thermal-engine /system/vendor/bin/thermal-engine
+   class main
+   user root
+   socket thermal-send-client stream 0666 system system
+   socket thermal-recv-client stream 0660 system system
+   socket thermal-recv-passive-client stream 0666 system system
+   socket thermal-send-rule stream 0660 system system
+   group root
+
+service time_daemon /system/vendor/bin/time_daemon
+   class late_start
+   user root
+   group root
+
+"""
+require(expected.count(stale_thermal_time)==1,"unexpected stale target thermal/time services")
+expected=expected.replace(stale_thermal_time,b"# thermal-engine and time_daemon use their dedicated /vendor/bin service definitions.\n\n",1)
 old=b"import /vendor/etc/init/hw/init.${ro.product.device}.rc\nimport /vendor/etc/init/hw/init.${ro.product.name}.rc\n"
 new=b"# GSI product identity is not the vendor hardware identity.\n# The stock init.a20s.rc only starts Samsung system-side sswap/pageboostd;\n# neither is supplied by this vendor. Leave these optional imports out of GSI bring-up.\n"
 require(expected.count(old)==1,"unexpected product imports")
