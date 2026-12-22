@@ -134,6 +134,15 @@ require(read(p).count(old)==1,"unexpected supplicant 1.3 service registration")
 anchor=b"    interface android.hardware.wifi.supplicant@1.1::ISupplicant default\n"
 require(expected.count(anchor)==1,"missing supplicant 1.1 service registration")
 expected=expected.replace(anchor,anchor+old,1)
+duplicate_time_daemon=b"""service time_daemon /vendor/bin/time_daemon
+    class main
+    user system
+    group system
+    capabilities SYS_TIME
+
+"""
+require(expected.count(duplicate_time_daemon)==1,"unexpected qcom time_daemon declaration")
+expected=expected.replace(duplicate_time_daemon,b"# time_daemon is defined in the dedicated etc/init/init.time_daemon.rc.\\n\\n",1)
 require(read(p)==expected,"unexpected qcom init changes")
 require((ROOT/"lib/modules/wlan.ko").is_symlink() and
         (ROOT/"lib/modules/wlan.ko").readlink()==pathlib.Path("/vendor/lib/modules/pronto_wlan.ko"),
@@ -152,6 +161,23 @@ for command in ["    mkdir /firmware 0771 system system","    mkdir /system 0777
     line=(command+"\n").encode()
     require(expected.count(line)==1,"unexpected legacy root mkdir "+command)
     expected=expected.replace(line,b"",1)
+stale_thermal_time=b"""service thermal-engine /system/vendor/bin/thermal-engine
+   class main
+   user root
+   socket thermal-send-client stream 0666 system system
+   socket thermal-recv-client stream 0660 system system
+   socket thermal-recv-passive-client stream 0666 system system
+   socket thermal-send-rule stream 0660 system system
+   group root
+
+service time_daemon /system/vendor/bin/time_daemon
+   class late_start
+   user root
+   group root
+
+"""
+require(expected.count(stale_thermal_time)==1,"unexpected stale target thermal/time services")
+expected=expected.replace(stale_thermal_time,b"# thermal-engine and time_daemon use their dedicated /vendor/bin service definitions.\\n\\n",1)
 old=b"import /vendor/etc/init/hw/init.${ro.product.device}.rc\nimport /vendor/etc/init/hw/init.${ro.product.name}.rc\n"
 new=b"# GSI product identity is not the vendor hardware identity.\n# The stock init.a20s.rc only starts Samsung system-side sswap/pageboostd;\n# neither is supplied by this vendor. Leave these optional imports out of GSI bring-up.\n"
 require(expected.count(old)==1,"unexpected product imports")

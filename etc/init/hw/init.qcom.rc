@@ -925,11 +925,7 @@ service logdumpd /system/bin/logcat -b all -v threadtime -D -w /dev/block/bootde
 on property:ro.logdumpd.enabled=1
     start logdumpd
 
-service time_daemon /vendor/bin/time_daemon
-    class main
-    user system
-    group system
-    capabilities SYS_TIME
+# time_daemon is defined in the dedicated etc/init/init.time_daemon.rc.
 
 # Set vendor-ril lib path based on Meta version
 on property:vendor.rild.libpath=*

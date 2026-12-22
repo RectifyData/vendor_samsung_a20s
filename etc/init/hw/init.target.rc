@@ -226,19 +226,7 @@ service vendor.qseecomd /vendor/bin/qseecomd
 #   user system
 #   group system net_raw
 
-service thermal-engine /system/vendor/bin/thermal-engine
-   class main
-   user root
-   socket thermal-send-client stream 0666 system system
-   socket thermal-recv-client stream 0660 system system
-   socket thermal-recv-passive-client stream 0666 system system
-   socket thermal-send-rule stream 0660 system system
-   group root
-
-service time_daemon /system/vendor/bin/time_daemon
-   class late_start
-   user root
-   group root
+# thermal-engine and time_daemon use their dedicated /vendor/bin service definitions.
 
 service audiod /system/vendor/bin/audiod
    class late_start
