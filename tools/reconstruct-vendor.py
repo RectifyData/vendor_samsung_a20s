@@ -119,8 +119,11 @@ def main():
     ap=argparse.ArgumentParser()
     ap.add_argument("output",type=pathlib.Path)
     ap.add_argument("--verify-mount",action="store_true")
+    ap.add_argument("--source-tree",type=pathlib.Path,help="staged vendor root; defaults to this repository")
     a=ap.parse_args()
     out=a.output.resolve()
+    source_root=(a.source_tree or ROOT).resolve()
+    if not source_root.is_dir(): ap.error("Source tree is not a directory")
     if out.exists(): ap.error("Output exists")
     if a.verify_mount and os.geteuid()!=0: ap.error("Mount verification requires root")
     run("python3",ROOT/"tools/validate-source.py")
@@ -128,8 +131,8 @@ def main():
     with tempfile.TemporaryDirectory(prefix="a20s-rebuild-",dir=out.parent) as t:
         t=pathlib.Path(t)
         source=t/"tree"; source.mkdir()
-        for d in DIRS: shutil.copytree(ROOT/d,source/d,symlinks=True)
-        for f in FILES: shutil.copy2(ROOT/f,source/f,follow_symlinks=False)
+        for d in DIRS: shutil.copytree(source_root/d,source/d,symlinks=True)
+        for f in FILES: shutil.copy2(source_root/f,source/f,follow_symlinks=False)
         # Git does not track empty directories. Stock fstab requires these
         # mountpoints on the read-only vendor filesystem before mount_all.
         # Derive actual vendor mount targets from the fstab, not a fixed list.

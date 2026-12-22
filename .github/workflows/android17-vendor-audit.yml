@@ -1,21 +1,33 @@
-name: Android 17 vendor readiness audit
+name: Android 17 hybrid vendor readiness
 on:
   pull_request:
     paths:
       - 'build.prop'
       - 'etc/**'
+      - 'firmware/wlan/**'
       - 'bin/**'
-      - 'lib/modules/**'
+      - 'lib/**'
+      - 'lib64/**'
+      - 'ueventd.rc'
       - 'tools/**'
+      - 'docs/**'
+      - 'android17/**'
+      - 'README.md'
       - '.github/workflows/android17-vendor-audit.yml'
   push:
     branches: [main]
     paths:
       - 'build.prop'
       - 'etc/**'
+      - 'firmware/wlan/**'
       - 'bin/**'
-      - 'lib/modules/**'
+      - 'lib/**'
+      - 'lib64/**'
+      - 'ueventd.rc'
       - 'tools/**'
+      - 'docs/**'
+      - 'android17/**'
+      - 'README.md'
       - '.github/workflows/android17-vendor-audit.yml'
   workflow_dispatch:
 
@@ -30,19 +42,23 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Validate existing vendor baseline
+      - name: Validate vendor baseline and integration manifests
         run: |
-          python3 -m py_compile tools/validate-source.py tools/audit-vendor.py tools/validate-android17-vendor.py tools/audit-elf-abis.py
+          python3 -m py_compile tools/validate-source.py tools/audit-vendor.py tools/validate-android17-vendor.py tools/audit-elf-abis.py tools/build-android17-vendor.py tools/validate-arm64-integration.py tools/validate-hybrid-vendor.py tools/validate-wifi-runtime.py
           python3 tools/validate-source.py
-      - name: Audit vendor payload and Android 17 readiness invariants
+          python3 tools/validate-wifi-runtime.py
+          python3 tools/validate-arm64-integration.py
+      - name: Audit vendor payload and hybrid ABI invariants
         run: |
           mkdir -p artifacts
           python3 tools/audit-vendor.py artifacts/vendor-audit.json
           python3 tools/audit-elf-abis.py artifacts/vendor-abi-audit.json
           python3 tools/validate-android17-vendor.py artifacts/android17-readiness.json --audit-report artifacts/vendor-audit.json
-      - uses: actions/upload-artifact@v4
+          python3 tools/validate-hybrid-vendor.py --output artifacts/vendor-hybrid-audit.json
+      - name: Upload static readiness reports
         if: always()
+        uses: actions/upload-artifact@v4
         with:
-          name: a20s-android17-static-readiness
+          name: a20s-android17-hybrid-readiness
           path: artifacts/
           if-no-files-found: warn
