@@ -67,8 +67,8 @@ def main():
     abi_list = build.get("ro.vendor.product.cpu.abilist")
     abi32 = build.get("ro.vendor.product.cpu.abilist32", "")
     abi64 = build.get("ro.vendor.product.cpu.abilist64")
-    require(abi_list == "arm64-v8a" and not abi32 and abi64 == "arm64-v8a",
-            "vendor advertises only the supported AArch64 ABI")
+    require(abi_list == "arm64-v8a,armeabi-v7a,armeabi" and abi32 == "armeabi-v7a,armeabi" and abi64 == "arm64-v8a",
+            "vendor advertises both AArch64 and ARM32 ABIs")
     boringssl_rc = read("etc/init/boringssl_self_test.rc")
     boringssl64 = read("bin/boringssl_self_test64", binary=True)
     require("boringssl_self_test32" not in boringssl_rc
