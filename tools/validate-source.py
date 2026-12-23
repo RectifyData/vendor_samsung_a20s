@@ -52,7 +52,7 @@ require(expected.count(old)==1,"unexpected stock dm read-ahead rule")
 require(read(p)==expected.replace(old,b"",1),"unreviewed vendor file context edits")
 removed={"etc/selinux/"+n for n in ("precompiled_sepolicy","precompiled_sepolicy.plat_sepolicy_and_mapping.sha256","precompiled_sepolicy.product_sepolicy_and_mapping.sha256","precompiled_sepolicy.system_ext_sepolicy_and_mapping.sha256")}
 for p in removed: require(not (ROOT/p).exists(),"stale policy cache "+p)
-allowed=removed|{"build.prop","bin/boringssl_self_test32","etc/init/boringssl_self_test.rc","etc/init/emservice.rc","etc/init/init.vendor.rilchip.rc","etc/selinux/vendor_file_contexts","etc/selinux/vendor_sepolicy.cil","etc/selinux/vendor_property_contexts","ueventd.rc","etc/fstab.qcom","etc/init/hw/init.qcom.rc","etc/init/hw/init.target.rc","etc/init/wifi.rc","etc/init/wifi_netfix.rc","etc/init/android.hardware.gatekeeper@1.0-service-qti.rc","lib/modules/wlan.ko","lib/modules/pronto_wlan.ko","docs/64bit-only-migration.md"}
+allowed=removed|{"build.prop","default.prop","odm/etc/build.prop","bin/boringssl_self_test32","etc/init/boringssl_self_test.rc","etc/init/emservice.rc","etc/init/init.vendor.rilchip.rc","etc/selinux/vendor_file_contexts","etc/selinux/vendor_sepolicy.cil","etc/selinux/vendor_property_contexts","ueventd.rc","etc/fstab.qcom","etc/init/hw/init.qcom.rc","etc/init/hw/init.target.rc","etc/init/wifi.rc","etc/init/wifi_netfix.rc","etc/init/android.hardware.gatekeeper@1.0-service-qti.rc","lib/modules/wlan.ko","lib/modules/pronto_wlan.ko","docs/64bit-only-migration.md"}
 changed=set(git("diff","--name-only",BASE).decode().splitlines())
 changed_payload={p for p in changed if not p.startswith((".github/","tools/")) and p!="README.md"}
 # A manual kernel-release import replaces this binary at workflow runtime; a
@@ -88,6 +88,15 @@ expected=expected.replace(abi_old,abi_new,1)
 expected=expected.replace(b"persist.vendor.radio.enableadvancedscan=false\n",
                           b"persist.vendor.radio.enableadvancedscan=false\nvendor.display.lcd_density=280\n",1)
 require(read(p)==expected,"unreviewed build.prop changes")
+p="odm/etc/build.prop"
+old=b"ro.odm.product.cpu.abilist=arm64-v8a,armeabi-v7a,armeabi\nro.odm.product.cpu.abilist32=armeabi-v7a,armeabi\n"
+require(original(p).count(old)==1 and read(p)==original(p).replace(old,b"ro.odm.product.cpu.abilist=arm64-v8a\n",1),"unreviewed odm ABI edit")
+p="default.prop"
+expected=original(p)
+for old,new in [(b"ro.zygote=zygote64_32\n",b"ro.zygote=zygote64\n"),(b"ro.bionic.2nd_arch=arm\n",b""),(b"ro.bionic.2nd_cpu_variant=cortex-a53\n",b""),(b"dalvik.vm.isa.arm.variant=cortex-a53\n",b""),(b"dalvik.vm.isa.arm.features=default\n",b"")]:
+    require(expected.count(old)==1,"unexpected stock default.prop line")
+    expected=expected.replace(old,new,1)
+require(read(p)==expected,"unreviewed default.prop changes")
 p="etc/init/emservice.rc"
 old=b"on property:init.svc.ril-daemon=restarting\n    start emservicerild\n\n"
 new=b""

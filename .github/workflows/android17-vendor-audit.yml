@@ -3,6 +3,13 @@ on:
   pull_request:
     paths:
       - 'build.prop'
+      - 'default.prop'
+      - 'ueventd.rc'
+      - 'odm/**'
+      - 'app/**'
+      - 'framework/**'
+      - 'lib/**'
+      - 'lib64/**'
       - 'etc/**'
       - 'bin/**'
       - 'lib/modules/**'
@@ -12,6 +19,13 @@ on:
     branches: [main]
     paths:
       - 'build.prop'
+      - 'default.prop'
+      - 'ueventd.rc'
+      - 'odm/**'
+      - 'app/**'
+      - 'framework/**'
+      - 'lib/**'
+      - 'lib64/**'
       - 'etc/**'
       - 'bin/**'
       - 'lib/modules/**'

@@ -8,7 +8,7 @@ on:
         type: string
   push:
     branches: [main, fix/pronto-wlan-module-abi]
-    paths: ['etc/**', 'ueventd.rc', 'bin/**', 'tools/reconstruct-vendor.py', 'tools/audit-vendor.py', 'tools/pronto-release-tag.txt']
+    paths: ['app/**', 'bin/**', 'etc/**', 'firmware/**', 'framework/**', 'lib/**', 'lib64/**', 'odm/**', 'overlay/**', 'rfs/**', 'build.prop', 'default.prop', 'ueventd.rc', 'tools/validate-source.py', 'tools/android11-vendor-file-contexts', 'tools/reconstruct-vendor.py', 'tools/audit-vendor.py', 'tools/pronto-release-tag.txt']
 permissions:
   contents: write
 
