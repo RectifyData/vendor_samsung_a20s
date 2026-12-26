@@ -114,11 +114,13 @@ def main():
 
     wifi_rc = read("etc/init/wifi_netfix.rc")
     load_line = (
-        "exec u:r:vendor_modprobe:s0 -- "
+        "exec_background u:r:vendor_modprobe:s0 -- "
         "/vendor/bin/modprobe -a -d /vendor/lib/modules pronto_wlan"
     )
     require("on early-boot\n" in wifi_rc and load_line in wifi_rc,
-            "Pronto WLAN module is requested after vendor mounts and before main services")
+            "Pronto WLAN module insertion runs asynchronously during early-boot")
+    require(not re.search(r"(?m)^\s*exec\s+u:r:vendor_modprobe:s0", wifi_rc),
+            "Pronto module insertion must not block init's command queue")
     require(wifi_rc.index(load_line) < wifi_rc.index("service wcnss-service"),
             "Pronto module load action precedes the WCNSS service definition")
     for node in ("/sys/module/wlan", "/dev/wcnss_wlan", "/dev/wcnss_ctrl"):

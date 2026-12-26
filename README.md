@@ -21,17 +21,20 @@ The vendor dump packages the WLAN calibration/NV files in
 `/vendor/firmware/wlan/prima`. The previous `ueventd.rc` search list covered
 only the APNHLOS and modem firmware mounts, so firmware requests for those
 packaged files could not resolve through ueventd. The search list now includes
-`/vendor/firmware/`. The `pronto_wlan` module load is also moved to
-`early-boot`: vendor filesystems are already mounted, and the module is
-requested before the `main` service class can start WCNSS/CNSS services.
+`/vendor/firmware/`. The `pronto_wlan` module load runs from `early-boot`
+after vendor mounts, but uses Android init's `exec_background` command.
+Module insertion can wait on firmware or hardware; running it synchronously
+with `exec` would stop init from processing later boot actions until modprobe
+exits. The existing five-second waits remain bounded and WCNSS/CNSS startup
+still depends on the actual module and device nodes appearing.
 
-Static checks verify the search path, all four WLAN firmware files, module
-vermagic, load order, and the `wlan.ko` compatibility symlink. This does not
-prove a firmware handshake or network scan. The December 8 boot capture still
-ends with PID 1 exiting with status 127 before vendor `early-boot`; this
-vendor-side fix therefore cannot, by itself, clear that earlier system-init
-failure. The installed system partition's `/init` and
-`/system/bin/init` still need to be inspected.
+Static checks verify the asynchronous load command, reject the blocking
+variant, and verify the search path, all four WLAN firmware files, module
+vermagic, and the `wlan.ko` compatibility symlink. This prevents a stalled
+Pronto module insertion from holding init's action queue indefinitely; it
+does not prove a firmware handshake or network scan. The December 8 boot
+capture still ends with PID 1 exiting with status 127 before vendor
+`early-boot`; this vendor-side change cannot fix that earlier failure.
 ## Brightness and WLAN startup follow-up
 
 The physical MDSS panel exposes its backlight through

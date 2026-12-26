@@ -6,7 +6,8 @@
 # vendor services can start. The WCNSS platform/cdev driver is built-in.
 on early-boot
     setprop persist.vendor.cnss-daemon.kmsg_logging 0
-    exec u:r:vendor_modprobe:s0 -- /vendor/bin/modprobe -a -d /vendor/lib/modules pronto_wlan
+# Module insertion can wait on firmware/hardware. Do not block init's early-boot queue.
+    exec_background u:r:vendor_modprobe:s0 -- /vendor/bin/modprobe -a -d /vendor/lib/modules pronto_wlan
     # Do not start WCNSS/CNSS until the module and its cdev nodes exist.
     wait /sys/module/wlan 5
     wait /dev/wcnss_wlan 5
